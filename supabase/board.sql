@@ -57,6 +57,7 @@ set search_path = ''
 as $$
 declare
   meta   jsonb;
+  em     text;
   s      text;
   recent int;
 begin
@@ -64,8 +65,9 @@ begin
     raise exception '로그인이 필요합니다';
   end if;
 
-  select raw_user_meta_data into meta from auth.users where id = auth.uid();
-  s := coalesce(meta->>'sid', '');
+  select email, raw_user_meta_data into em, meta from auth.users where id = auth.uid();
+  -- 학번은 사용자가 고칠 수 있는 메타데이터가 아니라 로그인 주소(학번@student.mathdaeguk.kr)에서 읽음
+  s := case when em like '%@student.mathdaeguk.kr' then split_part(em, '@', 1) else '' end;
 
   new.author_id   := auth.uid();
   new.author_nick := left(coalesce(nullif(btrim(meta->>'nick'), ''), '익명'), 20);

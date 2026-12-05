@@ -303,7 +303,7 @@ const lsKey=()=>sid?'mathbattle:'+sid:'mathbattle';
 function loadLocal(){try{const s=JSON.parse(localStorage.getItem(lsKey())||'null');return s?Object.assign({},blank,s):Object.assign({},blank)}catch(e){return Object.assign({},blank)}}
 function applySession(session){
  const u=session&&session.user;
- if(u){myUid=u.id||'';const md=u.user_metadata||{};const n=String(md.sid||(u.email||'').split('@')[0]||'');if(n!==sid||!me.logged){sid=n;me=loadLocal();me.nick=String(md.nick||me.nick||n).slice(0,10);if(md.region)me.region=md.region;if(md.grade)me.grade=md.grade;if(!me.nick)me.nick=n;me.logged=true;save()}}
+ if(u){myUid=u.id||'';const md=u.user_metadata||{};const n=String((u.email||'').split('@')[0]||md.sid||'');if(n!==sid||!me.logged){sid=n;me=loadLocal();me.nick=String(md.nick||me.nick||n).slice(0,10);if(md.region)me.region=md.region;if(md.grade)me.grade=md.grade;if(!me.nick)me.nick=n;me.logged=true;save()}}
  else{myUid='';bd.admin=null;if(me.logged||sid){sid='';me=Object.assign({},blank)}}
  const first=!authReady;authReady=true;chip();const h=(location.hash||'#home').slice(1);if(first&&u&&h==='login'&&afterLogin!=='login'){location.hash='#'+afterLogin;return}if(['home','','login','rank','shop'].includes(h)){go()}
 }
@@ -611,26 +611,34 @@ const SBK={
  async delCmt(id){const {data,error}=await sb.from('comments').delete().eq('id',Number(id)).select('id');if(error)throw error;if(!data||!data.length)throw {message:'permission denied'}},
  me:()=>myUid
 };
-/* Claude 저장소 */
-const cRow=d=>{const x=d.data()||{};return {id:d.id,category:CATS.includes(x.category)?x.category:'자유',title:String(x.title||''),body:String(x.body||''),author_id:String(x.authorId||''),author_nick:String(x.nick||'익명').slice(0,20),author_tag:'',created_at:Number(x.createdAt)||0,updated_at:Number(x.updatedAt)||0}};
-const cCmt=d=>{const x=d.data()||{};return {id:d.id,post_id:String(x.postId||''),author_id:String(x.authorId||''),author_nick:String(x.nick||'익명').slice(0,20),author_tag:'',body:String(x.body||''),created_at:Number(x.createdAt)||0}};
+/* Claude 저장소: 각자 자기 문서(bposts/<내 id>, bcmts/<내 id>)에만 쓸 수 있게 플랫폼 규칙으로 막음.
+   글쓴이 = 문서 id 이므로 남의 이름으로 쓰거나 남의 글을 고칠 수 없다. 관리자(편집자)만 남의 문서에서 지울 수 있다. */
+const SEP='|';const pid=(u,k)=>u+SEP+k;const spl=id=>{const i=id.lastIndexOf(SEP);return [id.slice(0,i),id.slice(i+1)]};
+const rnd=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const items=d=>{const x=d&&d.exists?d.data()||{}:{};return {nick:String(x.nick||'익명').slice(0,20),items:Array.isArray(x.items)?x.items:[]}};
+const cRow=(u,nick,x)=>({id:pid(u,String(x.k||'')),category:CATS.includes(x.category)?x.category:'자유',title:String(x.title||'').slice(0,100),body:String(x.body||'').slice(0,5000),author_id:u,author_nick:nick,author_tag:'',created_at:Number(x.createdAt)||0,updated_at:Number(x.updatedAt)||0});
+const cCmt=(u,nick,x)=>({id:pid(u,String(x.k||'')),post_id:String(x.postId||''),author_id:u,author_nick:nick,author_tag:'',body:String(x.body||'').slice(0,1000),created_at:Number(x.createdAt)||0});
+let wq=Promise.resolve();const serial=f=>{const r=wq.then(f,f);wq=r.catch(()=>{});return r};
+async function editDoc(col,u,fn){return serial(async()=>{const ref=db.doc(col+'/'+u);const cur=items(await ref.get());const out=fn(cur.items);
+ await ref.set({nick:u===uid?me.nick:cur.nick,items:out});})}
+async function allCmts(){const cs=await db.collection('bcmts').limit(1000).get();const out=[];cs.docs.forEach(d=>{const v=items(d);v.items.forEach(x=>out.push(cCmt(d.id,v.nick,x)))});return out}
 const CBK={
  ready:()=>!!(db&&uid),
  async isAdmin(){try{const u=await claude.use('user');return !!(u&&await u.canEdit())}catch(e){return false}},
- async list(cat,q,off){const [ps,cs]=await Promise.all([db.collection('posts').orderBy('createdAt','desc').limit(1000).get(),db.collection('pcomments').limit(1000).get()]);
-  const cnt={};cs.docs.forEach(d=>{const k=String((d.data()||{}).postId||'');cnt[k]=(cnt[k]||0)+1});
-  return ps.docs.map(cRow).filter(r=>(cat==='전체'||r.category===cat)&&(!q||r.title.toLowerCase().includes(q.toLowerCase()))).slice(off,off+PAGE).map(r=>Object.assign(r,{n:cnt[r.id]||0}))},
- async get(id){const [p,c]=await Promise.all([db.doc('posts/'+id).get(),db.collection('pcomments').where('postId','==',id).limit(1000).get()]);
-  return {post:p.exists?cRow(p):null,cmts:c.docs.map(cCmt).sort((a,b)=>a.created_at-b.created_at)}},
+ async list(cat,q,off){const [ps,cm]=await Promise.all([db.collection('bposts').limit(1000).get(),allCmts()]);
+  const cnt={};cm.forEach(c=>{cnt[c.post_id]=(cnt[c.post_id]||0)+1});const rows=[];
+  ps.docs.forEach(d=>{const v=items(d);v.items.forEach(x=>rows.push(cRow(d.id,v.nick,x)))});
+  return rows.filter(r=>(cat==='전체'||r.category===cat)&&(!q||r.title.toLowerCase().includes(q.toLowerCase()))).sort((a,b)=>b.created_at-a.created_at).slice(off,off+PAGE).map(r=>Object.assign(r,{n:cnt[r.id]||0}))},
+ async get(id){const [u,k]=spl(id);const [d,cm]=await Promise.all([db.doc('bposts/'+u).get(),allCmts()]);const v=items(d);const x=v.items.find(i=>String(i.k)===k);
+  return {post:x?cRow(u,v.nick,x):null,cmts:cm.filter(c=>c.post_id===id).sort((a,b)=>a.created_at-b.created_at)}},
  async addPost(v){chkLen(v.title,1,100);chkLen(v.body,1,5000);if(v.category==='공지'&&!bd.admin)throw {message:'permission denied'};if(Date.now()-lastPostAt<20000)throw {message:'너무 빨리'};
-  const ref=await db.collection('posts').add({authorId:uid,nick:me.nick,category:v.category,title:v.title,body:v.body,createdAt:Date.now(),updatedAt:Date.now()});lastPostAt=Date.now();return ref.id},
- async updPost(id,v){chkLen(v.title,1,100);chkLen(v.body,1,5000);if(!bd.post||bd.post.author_id!==uid)throw {message:'permission denied'};if(v.category==='공지'&&!bd.admin)throw {message:'permission denied'};
-  await db.doc('posts/'+id).update({category:v.category,title:v.title,body:v.body,updatedAt:Date.now()})},
- async delPost(id){if(!bd.post||(bd.post.author_id!==uid&&!bd.admin))throw {message:'permission denied'};
-  const c=await db.collection('pcomments').where('postId','==',id).limit(1000).get();for(const d of c.docs){await db.doc('pcomments/'+d.id).delete()}await db.doc('posts/'+id).delete()},
- async addCmt(pid,body){chkLen(body,1,1000);if(Date.now()-lastCmtAt<5000)throw {message:'너무 빨리'};const x={postId:pid,authorId:uid,nick:me.nick,body,createdAt:Date.now()};
-  const ref=await db.collection('pcomments').add(x);lastCmtAt=Date.now();return {id:ref.id,post_id:pid,author_id:uid,author_nick:me.nick,author_tag:'',body,created_at:x.createdAt}},
- async delCmt(id){const c=bd.cmts.find(x=>x.id===id);if(!c||(c.author_id!==uid&&!bd.admin))throw {message:'permission denied'};await db.doc('pcomments/'+id).delete()},
+  const k=rnd(),t=Date.now();await editDoc('bposts',uid,a=>a.concat([{k,category:v.category,title:v.title,body:v.body,createdAt:t,updatedAt:t}]));lastPostAt=Date.now();return pid(uid,k)},
+ async updPost(id,v){chkLen(v.title,1,100);chkLen(v.body,1,5000);const [u,k]=spl(id);if(u!==uid)throw {message:'permission denied'};if(v.category==='공지'&&!bd.admin)throw {message:'permission denied'};
+  await editDoc('bposts',uid,a=>a.map(x=>String(x.k)===k?Object.assign({},x,{category:v.category,title:v.title,body:v.body,updatedAt:Date.now()}):x))},
+ async delPost(id){const [u,k]=spl(id);if(u!==uid&&!bd.admin)throw {message:'permission denied'};await editDoc('bposts',u,a=>a.filter(x=>String(x.k)!==k))},
+ async addCmt(postId,body){chkLen(body,1,1000);if(Date.now()-lastCmtAt<5000)throw {message:'너무 빨리'};const k=rnd(),t=Date.now();
+  await editDoc('bcmts',uid,a=>a.concat([{k,postId,body,createdAt:t}]));lastCmtAt=Date.now();return {id:pid(uid,k),post_id:postId,author_id:uid,author_nick:me.nick,author_tag:'',body,created_at:t}},
+ async delCmt(id){const [u,k]=spl(id);if(u!==uid&&!bd.admin)throw {message:'permission denied'};await editDoc('bcmts',u,a=>a.filter(x=>String(x.k)!==k))},
  me:()=>uid
 };
 const BK=()=>ART?CBK:SBK;
