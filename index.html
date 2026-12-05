@@ -296,7 +296,8 @@ const SB_URL='https://nwjmnujggtiowdfgycjz.supabase.co';
 const SB_KEY='sb_publishable_gtXmHwcVyrGzMahgHbcBEQ_YzWHUFRG';
 const MAIL_DOMAIN='student.mathdaeguk.kr';
 let sb=null,sid='',myUid='',authReady=false;
-try{if(window.supabase&&supabase.createClient)sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}})}catch(e){sb=null}
+const ART=!!(window.claude&&window.claude.use); /* claude.ai 안에서는 외부 서버(Supabase) 연결이 막혀 있어 Claude 저장소를 씁니다 */
+try{if(!ART&&window.supabase&&supabase.createClient)sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}})}catch(e){sb=null}
 const sidMail=n=>n+'@'+MAIL_DOMAIN;
 const lsKey=()=>sid?'mathbattle:'+sid:'mathbattle';
 function loadLocal(){try{const s=JSON.parse(localStorage.getItem(lsKey())||'null');return s?Object.assign({},blank,s):Object.assign({},blank)}catch(e){return Object.assign({},blank)}}
@@ -326,7 +327,7 @@ function save(){try{localStorage.setItem(lsKey(),JSON.stringify(me))}catch(e){}p
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
 function math(el){if(window.renderMathInElement){try{renderMathInElement(el,{delimiters:[{left:'$',right:'$',display:false}],throwOnError:false})}catch(e){}}}
 function tex(t){try{return window.katex?katex.renderToString(t,{throwOnError:false}):esc(t)}catch(e){return esc(t)}}
-function chip(){$('#mename').textContent=me.logged?sid+' · '+me.nick:'로그인';$('#mept').textContent=me.logged?me.points.toLocaleString()+'P':'';$('#meav').innerHTML=(CH[me.char]||CH.sua).d('idle');$('#mechip').href=me.logged?'#shop':'#login'}
+function chip(){$('#mename').textContent=me.logged?(sid?sid+' · ':'')+me.nick:'로그인';$('#mept').textContent=me.logged?me.points.toLocaleString()+'P':'';$('#meav').innerHTML=(CH[me.char]||CH.sua).d('idle');$('#mechip').href=me.logged?'#shop':'#login'}
 const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
 
@@ -345,7 +346,7 @@ const FPOS=[[4,6],[58,4],[70,84],[6,88],[40,92],[82,30],[30,2],[86,58]];
 function home(){
  const top=rankRows.slice(0,5);
  const mine=me.logged?Object.keys(TOOLS).filter(k=>me.owned.includes(k)&&TOOLS[k].kind==='공식'):[];
- V.innerHTML=`${me.logged?`<div class="whobar"><span>내 학번</span><span class="sid">${esc(sid)}</span><span>${esc(me.nick)}님, 로그인 중이에요</span><button type="button" id="homeLo">로그아웃</button></div>`:''}<section class="band chalk"><div class="wrap hero">
+ V.innerHTML=`${me.logged?`<div class="whobar">${sid?`<span>내 학번</span><span class="sid">${esc(sid)}</span>`:''}<span>${esc(me.nick)}님, 로그인 중이에요</span><button type="button" id="homeLo">로그아웃</button></div>`:''}<section class="band chalk"><div class="wrap hero">
   ${FLY.map((f,i)=>`<span class="fly" style="left:${FPOS[i][0]}%;top:${FPOS[i][1]}%;animation-delay:-${i*1.3}s">$${f}$</span>`).join('')}
   <div class="copy"><div class="hand">오늘의 공식 · 오일러 항등식</div>
    <div class="big-f">$e^{i\\pi}+1=0$</div>
@@ -367,9 +368,26 @@ function home(){
 }
 
 /* ───────── 로그인 ───────── */
+function loginArt(){
+ let pick=me.char||'sua';
+ V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">입장권</div><h1>로그인</h1><p>닉네임은 전국 랭킹과 채팅에 표시돼요. 계정은 지금 접속한 Claude 계정과 연결되어 다른 기기에서도 이어집니다.</p></div></section>
+ <section class="band"><div class="wrap"><form class="form" id="lf">
+  <label>닉네임 (2~10자)<input id="nick" maxlength="10" required value="${esc(me.nick)}" autocomplete="nickname" placeholder="예: 미적분마스터"></label>
+  <div class="row" style="gap:14px"><label style="flex:1">지역<select id="reg">${REG.map(r=>`<option${r===me.region?' selected':''}>${r}</option>`).join('')}</select></label>
+  <label style="flex:1">학년<select id="gr">${GR.map(r=>`<option${r===me.grade?' selected':''}>${r}</option>`).join('')}</select></label></div>
+  <div><b>함께할 캐릭터</b><div class="pick" id="pk" style="margin-top:8px">${['sua','nyang'].map(k=>`<button type="button" data-k="${k}" class="${k===pick?'on':''}">${CH[k].d('idle')}${CH[k].name}</button>`).join('')}</div><p class="mute small">다른 캐릭터는 상점에서 포인트로 열 수 있어요.</p></div>
+  <p class="note" id="lnote">${db?'계정 연결됨 · 랭킹에 기록이 저장됩니다.':'랭킹 서버에 연결 중이에요. 연결되지 않으면 이 기기에만 저장됩니다.'}</p>
+  <div class="row"><button class="btn pink" type="submit">입장하기</button>${me.logged?'<button class="btn ghost" type="button" id="lo">로그아웃</button>':''}</div>
+ </form></div></section>`;
+ V.querySelectorAll('#pk button').forEach(b=>b.onclick=()=>{pick=b.dataset.k;V.querySelectorAll('#pk button').forEach(x=>x.classList.toggle('on',x===b))});
+ $('#lf').onsubmit=e=>{e.preventDefault();const n=$('#nick').value.trim().replace(/\s+/g,' ');if(n.length<2){toast('닉네임은 2자 이상이에요');return}
+  Object.assign(me,{nick:n,region:$('#reg').value,grade:$('#gr').value,char:me.owned.includes(pick)?pick:'sua',logged:true});save();toast(n+'님, 환영해요!');location.hash='#'+(afterLogin==='login'?'home':afterLogin)};
+ const lo=$('#lo');if(lo)lo.onclick=()=>{me.logged=false;save();toast('로그아웃했어요');location.hash='#home'};
+}
 let lmode='in';
-async function logout(){lmode='in';try{if(sb)await sb.auth.signOut()}catch(e){}applySession(null);toast('로그아웃했어요');location.hash='#home'}
+async function logout(){lmode='in';if(ART){me.logged=false;save();toast('로그아웃했어요');location.hash='#home';go();return}try{if(sb)await sb.auth.signOut()}catch(e){}applySession(null);toast('로그아웃했어요');location.hash='#home'}
 function login(){
+ if(ART)return loginArt();
  let pick=me.char||'sua';
  if(me.logged){
   V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">내 정보</div><h1>학번 ${esc(sid)}</h1><p>로그인되어 있어요. 닉네임과 지역, 학년을 바꿀 수 있어요.</p></div></section>
@@ -572,75 +590,118 @@ function shop(){
 }
 
 
-/* ───────── 게시판 (Supabase: posts, comments) ───────── */
+/* ───────── 게시판: claude.ai 안에서는 Claude 저장소(posts, pcomments), 그 밖(GitHub Pages)에서는 Supabase(posts, comments) ───────── */
 const CATS=['공지','질문','풀이','자유'],PAGE=20;
 const bd={mode:'list',cat:'전체',q:'',rows:[],more:false,id:null,post:null,cmts:[],admin:null,busy:false,err:''};
+let dbTried=false,lastPostAt=0,lastCmtAt=0;
+const chkLen=(v,lo,hi)=>{const n=String(v||'').trim().length;if(n<lo||n>hi)throw {message:'check constraint'}};
+/* Supabase */
+const SBK={
+ ready:()=>!!sb,
+ async isAdmin(){const {data,error}=await sb.rpc('is_board_admin');return !error&&data===true},
+ async list(cat,q,off){let qy=sb.from('posts').select('id,category,title,author_id,author_nick,author_tag,created_at,comments(count)').order('created_at',{ascending:false}).range(off,off+PAGE-1);
+  if(cat!=='전체')qy=qy.eq('category',cat);if(q)qy=qy.ilike('title','%'+q.replace(/[\\%_]/g,m=>'\\'+m)+'%');
+  const {data,error}=await qy;if(error)throw error;return (data||[]).map(r=>Object.assign({},r,{id:String(r.id),n:Array.isArray(r.comments)&&r.comments[0]?Number(r.comments[0].count)||0:0}))},
+ async get(id){const [p,c]=await Promise.all([sb.from('posts').select('*').eq('id',Number(id)).maybeSingle(),sb.from('comments').select('*').eq('post_id',Number(id)).order('created_at',{ascending:true})]);
+  if(p.error)throw p.error;if(c.error)throw c.error;return {post:p.data?Object.assign({},p.data,{id:String(p.data.id)}):null,cmts:(c.data||[]).map(x=>Object.assign({},x,{id:String(x.id)}))}},
+ async addPost(v){const {data,error}=await sb.from('posts').insert(v).select('id').single();if(error)throw error;return String(data.id)},
+ async updPost(id,v){const {data,error}=await sb.from('posts').update(v).eq('id',Number(id)).select('id');if(error)throw error;if(!data||!data.length)throw {message:'permission denied'}},
+ async delPost(id){const {data,error}=await sb.from('posts').delete().eq('id',Number(id)).select('id');if(error)throw error;if(!data||!data.length)throw {message:'permission denied'}},
+ async addCmt(pid,body){const {data,error}=await sb.from('comments').insert({post_id:Number(pid),body}).select('*').single();if(error)throw error;return Object.assign({},data,{id:String(data.id)})},
+ async delCmt(id){const {data,error}=await sb.from('comments').delete().eq('id',Number(id)).select('id');if(error)throw error;if(!data||!data.length)throw {message:'permission denied'}},
+ me:()=>myUid
+};
+/* Claude 저장소 */
+const cRow=d=>{const x=d.data()||{};return {id:d.id,category:CATS.includes(x.category)?x.category:'자유',title:String(x.title||''),body:String(x.body||''),author_id:String(x.authorId||''),author_nick:String(x.nick||'익명').slice(0,20),author_tag:'',created_at:Number(x.createdAt)||0,updated_at:Number(x.updatedAt)||0}};
+const cCmt=d=>{const x=d.data()||{};return {id:d.id,post_id:String(x.postId||''),author_id:String(x.authorId||''),author_nick:String(x.nick||'익명').slice(0,20),author_tag:'',body:String(x.body||''),created_at:Number(x.createdAt)||0}};
+const CBK={
+ ready:()=>!!(db&&uid),
+ async isAdmin(){try{const u=await claude.use('user');return !!(u&&await u.canEdit())}catch(e){return false}},
+ async list(cat,q,off){const [ps,cs]=await Promise.all([db.collection('posts').orderBy('createdAt','desc').limit(1000).get(),db.collection('pcomments').limit(1000).get()]);
+  const cnt={};cs.docs.forEach(d=>{const k=String((d.data()||{}).postId||'');cnt[k]=(cnt[k]||0)+1});
+  return ps.docs.map(cRow).filter(r=>(cat==='전체'||r.category===cat)&&(!q||r.title.toLowerCase().includes(q.toLowerCase()))).slice(off,off+PAGE).map(r=>Object.assign(r,{n:cnt[r.id]||0}))},
+ async get(id){const [p,c]=await Promise.all([db.doc('posts/'+id).get(),db.collection('pcomments').where('postId','==',id).limit(1000).get()]);
+  return {post:p.exists?cRow(p):null,cmts:c.docs.map(cCmt).sort((a,b)=>a.created_at-b.created_at)}},
+ async addPost(v){chkLen(v.title,1,100);chkLen(v.body,1,5000);if(v.category==='공지'&&!bd.admin)throw {message:'permission denied'};if(Date.now()-lastPostAt<20000)throw {message:'너무 빨리'};
+  const ref=await db.collection('posts').add({authorId:uid,nick:me.nick,category:v.category,title:v.title,body:v.body,createdAt:Date.now(),updatedAt:Date.now()});lastPostAt=Date.now();return ref.id},
+ async updPost(id,v){chkLen(v.title,1,100);chkLen(v.body,1,5000);if(!bd.post||bd.post.author_id!==uid)throw {message:'permission denied'};if(v.category==='공지'&&!bd.admin)throw {message:'permission denied'};
+  await db.doc('posts/'+id).update({category:v.category,title:v.title,body:v.body,updatedAt:Date.now()})},
+ async delPost(id){if(!bd.post||(bd.post.author_id!==uid&&!bd.admin))throw {message:'permission denied'};
+  const c=await db.collection('pcomments').where('postId','==',id).limit(1000).get();for(const d of c.docs){await db.doc('pcomments/'+d.id).delete()}await db.doc('posts/'+id).delete()},
+ async addCmt(pid,body){chkLen(body,1,1000);if(Date.now()-lastCmtAt<5000)throw {message:'너무 빨리'};const x={postId:pid,authorId:uid,nick:me.nick,body,createdAt:Date.now()};
+  const ref=await db.collection('pcomments').add(x);lastCmtAt=Date.now();return {id:ref.id,post_id:pid,author_id:uid,author_nick:me.nick,author_tag:'',body,created_at:x.createdAt}},
+ async delCmt(id){const c=bd.cmts.find(x=>x.id===id);if(!c||(c.author_id!==uid&&!bd.admin))throw {message:'permission denied'};await db.doc('pcomments/'+id).delete()},
+ me:()=>uid
+};
+const BK=()=>ART?CBK:SBK;
 function bErr(e){const m=String((e&&(e.message||e.details))||e||''),c=e&&e.code;
  if(c==='PGRST205'||c==='42P01'||/Could not find the table|does not exist|schema cache/i.test(m))return '게시판이 아직 준비되지 않았어요. 관리자가 Supabase SQL Editor에서 supabase/board.sql 을 실행해야 해요.';
  if(/너무 빨리/.test(m))return '너무 빨리 쓰고 있어요. 잠시 후 다시 시도해 주세요.';
+ if(c==='invalid_argument'&&ART)return '이 페이지를 보기 전용으로 공유받아서 글을 쓸 수 없어요. 페이지 주인에게 참여(Contributor) 권한을 요청해 주세요.';
+ if(c==='quota_exceeded')return '게시판 저장 공간이 가득 찼어요. 관리자가 오래된 글을 정리해야 해요.';
  if(/row-level security|permission denied/i.test(m))return '이 작업을 할 권한이 없어요. (공지는 관리자만 쓸 수 있어요)';
  if(/check constraint/i.test(m))return '제목은 1~100자, 내용은 1~5000자, 댓글은 1~1000자로 써 주세요.';
  if(/JWT|token|401/i.test(m))return '로그인이 만료됐어요. 로그아웃 후 다시 로그인해 주세요.';
- if(/fetch|network|Failed/i.test(m))return '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.';
+ if(/fetch|network|Failed|unavailable/i.test(m)||c==='unavailable')return '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.';
  return '오류: '+m}
 function ago(t){const d=new Date(t),s=(Date.now()-d)/1000;if(isNaN(s))return '';if(s<60)return '방금';if(s<3600)return Math.floor(s/60)+'분 전';if(s<86400)return Math.floor(s/3600)+'시간 전';return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')}
 const catTag=c=>{const k=CATS.includes(c)?c:'자유';return `<span class="cat ${k}">${k}</span>`};
-async function checkAdmin(){if(bd.admin!==null||!sb)return;try{const {data,error}=await sb.rpc('is_board_admin');bd.admin=!error&&data===true}catch(e){bd.admin=false}}
+const byline=r=>esc(r.author_nick)+(r.author_tag?' · '+esc(r.author_tag):'');
+async function checkAdmin(){if(bd.admin!==null||!BK().ready())return;try{bd.admin=await BK().isAdmin()}catch(e){bd.admin=false}}
 function board(){
  V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">질문하고 풀이를 나눠요</div><h1>게시판</h1><p>모르는 문제를 묻고, 내 풀이를 자랑해 보세요. 수식은 $x^2$ 처럼 달러 기호로 감싸면 예쁘게 보여요.</p></div></section><section class="band"><div class="wrap" id="bw"></div></section>`;
+ if(!BK().ready()){
+  const W=$('#bw');
+  if(ART&&!dbTried){W.innerHTML='<p class="mute">게시판 저장소에 연결하는 중이에요…</p>';return}
+  W.innerHTML=`<p class="err">${ART?'게시판은 이 페이지를 Claude 계정으로 로그인해서 열었을 때 쓸 수 있어요.':'게시판 서버(Supabase)를 불러오지 못했어요. GitHub Pages 주소에서 열었는지, 인터넷이 되는지 확인해 주세요.'}</p>`;return}
  checkAdmin().then(()=>{if(!bd.admin)return;if(bd.mode==='write'){const wc=$('#wc');if(wc&&![...wc.options].some(o=>o.value==='공지'))wc.add(new Option('공지'),0)}else if(bd.mode==='view'&&bd.post){const ct=$('#ct'),k=ct?ct.value:'';bRender();const c2=$('#ct');if(c2)c2.value=k}});
- if(!sb){$('#bw').innerHTML='<p class="err">게시판 서버(Supabase)를 불러오지 못했어요. GitHub Pages 주소에서 열었는지 확인해 주세요.</p>';return}
  if(bd.mode==='list')bLoad(true);else if(bd.mode==='view')bOpen(bd.id);else bRender();
 }
 async function bLoad(reset){
  if(reset){bd.rows=[];bd.more=false}bd.busy=true;bd.err='';bRender();
- try{let qy=sb.from('posts').select('id,category,title,author_nick,author_tag,created_at,comments(count)').order('created_at',{ascending:false}).range(bd.rows.length,bd.rows.length+PAGE-1);
-  if(bd.cat!=='전체')qy=qy.eq('category',bd.cat);
-  if(bd.q)qy=qy.ilike('title','%'+bd.q.replace(/[\\%_]/g,m=>'\\'+m)+'%');
-  const {data,error}=await qy;if(error)throw error;bd.rows=bd.rows.concat(data||[]);bd.more=(data||[]).length===PAGE}
+ try{const rows=await BK().list(bd.cat,bd.q,bd.rows.length);bd.rows=bd.rows.concat(rows);bd.more=rows.length===PAGE}
  catch(e){bd.err=bErr(e)}bd.busy=false;if(bd.mode==='list')bRender();
 }
 async function bOpen(id){
- bd.mode='view';bd.id=id;bd.post=null;bd.cmts=[];bd.busy=true;bd.err='';bRender();
- try{const [p,c]=await Promise.all([sb.from('posts').select('*').eq('id',id).maybeSingle(),sb.from('comments').select('*').eq('post_id',id).order('created_at',{ascending:true})]);
-  if(p.error)throw p.error;if(c.error)throw c.error;if(!p.data){bd.err='글이 지워졌거나 찾을 수 없어요.'}bd.post=p.data;bd.cmts=c.data||[]}
+ id=String(id);bd.mode='view';bd.id=id;bd.post=null;bd.cmts=[];bd.busy=true;bd.err='';bRender();
+ try{const r=await BK().get(id);bd.post=r.post;bd.cmts=r.cmts;if(!r.post)bd.err='글이 지워졌거나 찾을 수 없어요.'}
  catch(e){bd.err=bErr(e)}bd.busy=false;if(bd.mode==='view'&&bd.id===id)bRender();
 }
 function bRender(){
- const W=$('#bw');if(!W)return;const E=bd.err?`<p class="err">${esc(bd.err)}</p>`:'';
+ const W=$('#bw');if(!W)return;const E=bd.err?`<p class="err">${esc(bd.err)}</p>`:'';const myId=BK().me();
  if(bd.mode==='list'){
   W.innerHTML=`<div class="row" style="margin-bottom:14px"><div class="row" id="bc">${['전체',...CATS].map(c=>`<button class="chip${c===bd.cat?' on':''}" data-c="${c}">${c}</button>`).join('')}</div><button class="btn pink" id="bnew" style="margin-left:auto">글쓰기</button></div>
   <form class="row" id="bs" style="margin-bottom:14px"><input class="bsearch" id="bq" maxlength="40" placeholder="제목으로 검색" value="${esc(bd.q)}" aria-label="제목 검색"><button class="btn ghost" style="min-height:44px">검색</button>${bd.q?'<button type="button" class="linkbtn" id="bqx">검색 지우기</button>':''}</form>${E}
-  ${bd.rows.length?`<div class="blist">${bd.rows.map(r=>{const n=Array.isArray(r.comments)&&r.comments[0]?Number(r.comments[0].count)||0:0;return `<button class="brow" data-id="${Number(r.id)}">${catTag(r.category)}<span class="tt">${esc(r.title)}</span><span class="cn">${n?'['+n+']':''}</span><span class="mt">${esc(r.author_nick)} · ${esc(r.author_tag)} · ${ago(r.created_at)}</span></button>`}).join('')}</div>`:bd.busy?'':(bd.err?'':`<p class="card mute">${bd.q||bd.cat!=='전체'?'조건에 맞는 글이 없어요.':'아직 글이 없어요. 첫 글을 써 보세요!'}</p>`)}
+  ${bd.rows.length?`<div class="blist">${bd.rows.map(r=>`<button class="brow" data-id="${esc(r.id)}">${catTag(r.category)}<span class="tt">${esc(r.title)}</span><span class="cn">${r.n?'['+Number(r.n)+']':''}</span><span class="mt">${byline(r)} · ${ago(r.created_at)}</span></button>`).join('')}</div>`:bd.busy||bd.err?'':`<p class="card mute">${bd.q||bd.cat!=='전체'?'조건에 맞는 글이 없어요.':'아직 글이 없어요. 첫 글을 써 보세요!'}</p>`}
   ${bd.busy?'<p class="mute">불러오는 중…</p>':bd.more?'<div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" id="bmore">더 보기</button></div>':''}`;
   W.querySelectorAll('#bc button').forEach(b=>b.onclick=()=>{bd.cat=b.dataset.c;bLoad(true)});
-  $('#bnew').onclick=()=>{bd.mode='write';bd.id=null;bd.err='';bRender()};
+  $('#bnew').onclick=()=>{bd.mode='write';bd.id=null;bd.post=null;bd.err='';bRender()};
   $('#bs').onsubmit=e=>{e.preventDefault();bd.q=$('#bq').value.trim();bLoad(true)};
   const x=$('#bqx');if(x)x.onclick=()=>{bd.q='';bLoad(true)};
   const mo=$('#bmore');if(mo)mo.onclick=()=>bLoad(false);
-  W.querySelectorAll('.brow').forEach(b=>b.onclick=()=>bOpen(+b.dataset.id));
+  W.querySelectorAll('.brow').forEach(b=>b.onclick=()=>bOpen(b.dataset.id));
   math(W);return;
  }
  if(bd.mode==='view'){
   const p=bd.post;
   if(!p){W.innerHTML=`<button class="linkbtn" id="bback">← 목록으로</button>${E}${bd.busy?'<p class="mute">불러오는 중…</p>':''}`;$('#bback').onclick=bList;return}
-  const mine=p.author_id===myUid,can=mine||bd.admin;
+  const mine=p.author_id===myId,can=mine||bd.admin;
   W.innerHTML=`<button class="linkbtn" id="bback">← 목록으로</button><article class="qcard" style="margin-top:8px">
-   <div class="row">${catTag(p.category)}<span class="mute small">${esc(p.author_nick)} · ${esc(p.author_tag)} · ${ago(p.created_at)}${p.updated_at&&new Date(p.updated_at)-new Date(p.created_at)>60000?' · 수정됨':''}</span></div>
+   <div class="row">${catTag(p.category)}<span class="mute small">${byline(p)} · ${ago(p.created_at)}${p.updated_at&&new Date(p.updated_at)-new Date(p.created_at)>60000?' · 수정됨':''}</span></div>
    <h2 style="margin-top:12px" id="ptitle"></h2><div class="pbody" id="pbody"></div>
    ${can?`<div class="row">${mine?'<button class="btn ghost" id="bedit">수정</button>':''}<button class="btn ghost" id="bdel">삭제</button></div>`:''}</article>
-   <section class="card" style="margin-top:16px"><h3>댓글 ${bd.cmts.length}</h3><div id="cl">${bd.cmts.map(c=>`<div class="cmt" data-id="${Number(c.id)}"><div class="row" style="gap:8px"><span class="who">${esc(c.author_nick)}</span><span class="mute small">${esc(c.author_tag)} · ${ago(c.created_at)}</span>${c.author_id===myUid||bd.admin?'<button class="linkbtn cdel" style="margin-left:auto">삭제</button>':''}</div><p></p></div>`).join('')}</div>
+   <section class="card" style="margin-top:16px"><h3>댓글 ${bd.cmts.length}</h3><div id="cl">${bd.cmts.map(c=>`<div class="cmt" data-id="${esc(c.id)}"><div class="row" style="gap:8px"><span class="who">${esc(c.author_nick)}</span><span class="mute small">${c.author_tag?esc(c.author_tag)+' · ':''}${ago(c.created_at)}</span>${c.author_id===myId||bd.admin?'<button class="linkbtn cdel" style="margin-left:auto">삭제</button>':''}</div><p></p></div>`).join('')}</div>
    ${E}<form id="cf2" class="row" style="margin-top:12px;align-items:flex-end"><textarea id="ct" maxlength="1000" placeholder="댓글을 남겨 보세요" style="min-height:70px;flex:1 1 240px" aria-label="댓글"></textarea><button class="btn" id="csub">등록</button></form></section>`;
   $('#ptitle').textContent=p.title;$('#pbody').textContent=p.body;
   W.querySelectorAll('.cmt').forEach((el,i)=>{el.querySelector('p').textContent=bd.cmts[i].body});
   $('#bback').onclick=bList;
   const ed=$('#bedit');if(ed)ed.onclick=()=>{bd.mode='write';bd.err='';bRender()};
   const de=$('#bdel');if(de)de.onclick=async()=>{if(de.dataset.sure!=='1'){de.dataset.sure='1';de.textContent='정말 삭제할까요? 한 번 더 누르세요';return}
-   de.disabled=true;try{const {data,error}=await sb.from('posts').delete().eq('id',p.id).select('id');if(error)throw error;if(!data||!data.length)throw {message:'permission denied'};toast('글을 삭제했어요');bList()}catch(e){bd.err=bErr(e);bRender()}};
-  W.querySelectorAll('.cdel').forEach(b=>b.onclick=async()=>{const id=+b.closest('.cmt').dataset.id;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='정말 삭제?';return}
-   try{const {data,error}=await sb.from('comments').delete().eq('id',id).select('id');if(error)throw error;if(!data||!data.length)throw {message:'permission denied'};bd.cmts=bd.cmts.filter(c=>c.id!==id);bd.err='';bRender()}catch(e){bd.err=bErr(e);bRender()}});
+   de.disabled=true;try{await BK().delPost(p.id);toast('글을 삭제했어요');bList()}catch(e){bd.err=bErr(e);bRender()}};
+  W.querySelectorAll('.cdel').forEach(b=>b.onclick=async()=>{const id=b.closest('.cmt').dataset.id;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='정말 삭제?';return}
+   try{await BK().delCmt(id);bd.cmts=bd.cmts.filter(c=>c.id!==id);bd.err='';bRender()}catch(e){bd.err=bErr(e);bRender()}});
   $('#cf2').onsubmit=async e=>{e.preventDefault();const t=$('#ct').value.trim();if(!t)return;const btn=$('#csub');btn.disabled=true;
-   try{const {data,error}=await sb.from('comments').insert({post_id:p.id,body:t}).select('*').single();if(error)throw error;bd.cmts.push(data);bd.err='';bRender()}catch(er){bd.err=bErr(er);const keep=t;bRender();const ct=$('#ct');if(ct)ct.value=keep}};
+   try{const row=await BK().addCmt(p.id,t);bd.cmts.push(row);bd.err='';bRender()}catch(er){bd.err=bErr(er);bRender();const ct=$('#ct');if(ct)ct.value=t}};
   math(W);return;
  }
  const editing=bd.id&&bd.post&&bd.post.id===bd.id,P=editing?bd.post:{category:'질문',title:'',body:''};
@@ -650,15 +711,15 @@ function bRender(){
   <label>말머리<select id="wc">${cats.map(c=>`<option${c===P.category?' selected':''}>${c}</option>`).join('')}</select></label>
   <label>제목<input id="wt" maxlength="100" required></label>
   <label>내용<textarea id="wb" maxlength="5000" required placeholder="예) $f(x)=x^3-3x$ 의 극댓값은 어떻게 구하나요?"></textarea></label>
-  ${E}<div class="row"><button class="btn pink" id="wsub">${editing?'수정 완료':'등록'}</button><span class="mute small">학번은 가려서(예: 2025**34) 닉네임과 함께 표시돼요.</span></div></form>`;
+  ${E}<div class="row"><button class="btn pink" id="wsub">${editing?'수정 완료':'등록'}</button><span class="mute small">${ART?'닉네임과 함께 표시돼요.':'학번은 가려서(예: 2025**34) 닉네임과 함께 표시돼요.'}</span></div></form>`;
  $('#wt').value=P.title;$('#wb').value=P.body;
  $('#bback').onclick=()=>{if(editing){bd.mode='view';bd.err='';bRender()}else bList()};
  $('#wf').onsubmit=async e=>{e.preventDefault();const v={category:$('#wc').value,title:$('#wt').value.trim(),body:$('#wb').value.trim()};
-  if(!v.title||!v.body){bd.err='제목과 내용을 모두 써 주세요.';const keep=v;bRender();$('#wt').value=keep.title;$('#wb').value=keep.body;return}
+  const keep=()=>{$('#wc').value=v.category;$('#wt').value=v.title;$('#wb').value=v.body};
+  if(!v.title||!v.body){bd.err='제목과 내용을 모두 써 주세요.';bRender();keep();return}
   const btn=$('#wsub');btn.disabled=true;btn.textContent='저장 중…';
-  try{if(editing){const {data,error}=await sb.from('posts').update(v).eq('id',bd.id).select('id');if(error)throw error;if(!data||!data.length)throw {message:'permission denied'};toast('수정했어요');bOpen(bd.id)}
-   else{const {data,error}=await sb.from('posts').insert(v).select('id').single();if(error)throw error;toast('글을 올렸어요');bOpen(data.id)}}
-  catch(er){bd.err=bErr(er);bRender();$('#wc').value=v.category;$('#wt').value=v.title;$('#wb').value=v.body}};
+  try{if(editing){await BK().updPost(bd.id,v);toast('수정했어요');bOpen(bd.id)}else{const id=await BK().addPost(v);toast('글을 올렸어요');bOpen(id)}}
+  catch(er){bd.err=bErr(er);bRender();keep()}};
 }
 function bList(){bd.mode='list';bd.id=null;bd.post=null;bd.err='';bLoad(true)}
 
@@ -667,6 +728,7 @@ async function connect(){
  let user=null;try{user=await claude.use('user')}catch(e){}
  try{uid=user?await user.id():null}catch(e){uid=null}
  try{db=await claude.use('db')}catch(e){db=null}
+ dbTried=true;if((location.hash||'').slice(1)==='board')go();
  if(!db||!uid){rankState='off';if(!location.hash||location.hash==='#home'||location.hash==='#rank')go()}
  else{
   try{const s=await db.doc('players/'+uid).get();if(s.exists){const d=s.data()||{};me=Object.assign({},blank,me,{nick:String(d.nick||me.nick).slice(0,10),region:d.region||me.region,grade:d.grade||me.grade,char:CH[d.char]?d.char:me.char,tool:TOOLS[d.tool]?d.tool:me.tool,points:Math.max(Number(d.points)||0,0),best:Number(d.best)||0,bestTime:Number(d.bestTime)||0,bestCorrect:Number(d.bestCorrect)||0,games:Number(d.games)||0,correct:Number(d.correct)||0,tried:Number(d.tried)||0,owned:Array.isArray(d.owned)?d.owned.filter(k=>CH[k]||TOOLS[k]):me.owned,solved:d.solved&&typeof d.solved==='object'?d.solved:{}});save()}else if(me.logged)push()}catch(e){}
@@ -688,6 +750,7 @@ async function connect(){
 }
 function refresh(){const h=(location.hash||'#home').slice(1);if(h==='rank'){rank();math(V)}else if(h==='home'||h===''){home();math(V)}}
 
+if(ART)me=loadLocal();
 chip();go();
 if(sb){sb.auth.getSession().then(({data})=>applySession(data&&data.session)).catch(()=>applySession(null));sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_OUT'||ev==='SIGNED_IN'||ev==='TOKEN_REFRESHED'||ev==='USER_UPDATED')setTimeout(()=>applySession(session),0)})}
 addEventListener('load',()=>math(document.body));
