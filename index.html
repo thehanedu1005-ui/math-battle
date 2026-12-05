@@ -419,6 +419,7 @@ function applySession(session){
  const u=session&&session.user;
  if(u){myUid=u.id||'';const md=u.user_metadata||{};const n=String((u.email||'').split('@')[0]||md.sid||'');if(n!==sid||!me.logged){sid=n;me=loadLocal();me.nick=String(md.nick||me.nick||n).slice(0,10);if(md.region)me.region=md.region;if(md.grade)me.grade=md.grade;if(!me.nick)me.nick=n;me.logged=true;save()}}
  else{myUid='';bd.admin=null;if(me.logged||sid){sid='';me=Object.assign({},blank)}}
+ sbRealtime(!!u);
  const first=!authReady;authReady=true;chip();const h=(location.hash||'#home').slice(1);if(first&&u&&h==='login'&&afterLogin!=='login'){location.hash='#'+afterLogin;return}if(['home','','login','rank','shop'].includes(h)){go()}
 }
 function authErr(e){const m=String((e&&e.message)||e||'');
@@ -633,7 +634,7 @@ function lobby(){
   <div class="card" style="margin-top:14px"><h2>실시간 1:1 대전</h2>
   <p class="mute">지금 접속한 사람과 <b>같은 10문제</b>를 동시에 풀어요. 점수가 높은 사람이 <b style="color:var(--ok)">WIN</b>, 낮은 사람이 <b style="color:var(--bad)">LOSE</b>! 점수가 같으면 더 빨리 끝낸 사람이 이겨요.</p>
   <p class="small">내 전적 <b>${me.wins}승 ${me.losses}패 ${me.draws}무</b></p>
-  <div id="mmbox">${!room?'<p class="mute small">실시간 대전은 claude.ai의 수학 대국 페이지에서 Claude 계정으로 열었을 때 쓸 수 있어요.</p>':searching?`<div class="row"><span class="res" style="font-size:20px">상대를 찾는 중…</span><span class="mute small" id="mmw">${esc(mmWaitText())}</span><button class="btn ghost" id="mmx">취소</button></div><p class="mute small">같은 출제 범위(${esc(bSubj==='all'?'전 과목':SN[bSubj])})를 고른 사람과 연결돼요. 친구에게 이 페이지를 열고 같은 범위로 대전 찾기를 누르라고 해 보세요.</p>`:`<div class="row"><button class="btn pink" id="mmgo">대전 상대 찾기</button><span class="mute small" id="mmw">${esc(mmWaitText())}</span></div>`}</div></div>`;
+  <div id="mmbox">${!room?`<p class="mute small">${rtMsg()}</p>`:searching?`<div class="row"><span class="res" style="font-size:20px">상대를 찾는 중…</span><span class="mute small" id="mmw">${esc(mmWaitText())}</span><button class="btn ghost" id="mmx">취소</button></div><p class="mute small">같은 출제 범위(${esc(bSubj==='all'?'전 과목':SN[bSubj])})를 고른 사람과 연결돼요. 친구에게 이 페이지를 열고 같은 범위로 대전 찾기를 누르라고 해 보세요.</p>`:`<div class="row"><button class="btn pink" id="mmgo">대전 상대 찾기</button><span class="mute small" id="mmw">${esc(mmWaitText())}</span></div>`}</div></div>`;
  V.querySelectorAll('#bs button').forEach(b=>b.onclick=()=>{bSubj=b.dataset.s;lobby()});
  $('#go').onclick=()=>{const pool=bSubj==='all'?allQ():allQ().filter(q=>q.s===bSubj);game={qs:shuffle(pool).slice(0,10),perms:Array.from({length:10},perm),i:0,ans:[],t0:Date.now(),done:false,subj:bSubj};play()};
  const g=$('#mmgo');if(g)g.onclick=mmStart;const x=$('#mmx');if(x)x.onclick=()=>{mmStop();lobby()};
@@ -776,7 +777,7 @@ const num=(v,lo,hi)=>{v=Number(v);return isFinite(v)?Math.min(hi,Math.max(lo,v))
 function mmWaiting(){return lobbyPeers.filter(p=>p.kind==='viewer'&&p.presence&&p.presence.mm&&typeof p.presence.mm==='object'&&p.presence.mm.s===(mm?mm.s:bSubj)&&(!p.isMe||p.sameTab))}
 function mmWaitText(){if(!room)return '';const n=lobbyPeers.filter(p=>p.kind==='viewer'&&p.presence&&p.presence.mm&&!p.sameTab).length;return n?`지금 대전 상대를 찾는 사람 ${n}명`:'지금 대전을 기다리는 사람이 없어요'}
 function mmStart(){
- if(!room){toast('실시간 대전은 claude.ai 페이지에서만 돼요');return}
+ if(!room){toast(rtMsg());return}
  mm={state:'search',s:bSubj,t:Date.now(),tries:0};
  room.presence({nick:me.nick||'손님',mm:{s:bSubj,t:mm.t,w:null}}).catch(()=>{});
  lobby();setTimeout(mmTick,50);
@@ -891,13 +892,13 @@ function addChat(m){chatLog.push(m);if(chatLog.length>80)chatLog.shift();renderC
 function renderChat(){
  const box=$('#msgs');if(!box)return;const p=$('#peers');if(p)p.textContent=room?`접속 ${Math.max(1,peers)}명`:'연결 중';
  box.innerHTML='';
- if(!chatLog.length){const d=document.createElement('div');d.className='msg sys';d.textContent=room?'지금 접속한 사람들과 대화할 수 있어요. 욕설·개인정보는 금지! 대화는 저장되지 않아요.':'채팅은 공유된 페이지에서 Claude 계정으로 열었을 때 연결돼요.';box.append(d)}
+ if(!chatLog.length){const d=document.createElement('div');d.className='msg sys';d.textContent=room?'지금 접속한 사람들과 대화할 수 있어요. 욕설·개인정보는 금지! 대화는 저장되지 않아요.':(ART?'채팅은 공유된 페이지에서 Claude 계정으로 열었을 때 연결돼요.':rtMsg());box.append(d)}
  chatLog.forEach(m=>{const d=document.createElement('div');d.className='msg'+(m.sys?' sys':m.mine?' mine':'');if(!m.sys){const w=document.createElement('div');w.className='who';w.textContent=m.nick||'익명';d.append(w)}const t=document.createElement('div');t.textContent=m.text;d.append(t);box.append(d)});
  box.scrollTop=box.scrollHeight;
 }
 let lastSend=0;
 function sendChat(v){v=String(v||'').trim().slice(0,200);if(!v)return;if(!room){toast('채팅이 아직 연결되지 않았어요');return}if(Date.now()-lastSend<1200){toast('조금 천천히 보내 주세요');return}lastSend=Date.now();
- const m={nick:me.nick||'익명',text:v,t:Date.now()};try{room.emit('chat',m)}catch(e){toast('전송하지 못했어요');return}addChat(Object.assign({mine:1},m));$('#ci').value=''}
+ const m={nick:me.nick||'익명',text:v,t:Date.now()};try{const r=room.emit('chat',m);if(r&&r.catch)r.catch(()=>toast('전송하지 못했어요'))}catch(e){toast('전송하지 못했어요');return}addChat(Object.assign({mine:1},m));$('#ci').value=''}
 
 /* ───────── 랭킹 ───────── */
 function rankMsg(){return rankState==='off'?'전국 랭킹은 공유된 페이지에서 Claude 계정으로 접속하면 볼 수 있어요. 지금은 이 기기에만 기록됩니다.':rankState==='slow'?'랭킹 서버에 아직 연결하지 못했어요. 잠시 후 다시 확인해 주세요.':rankState==='loading'?'랭킹을 불러오는 중…':'아직 기록이 없어요. 첫 번째 1등이 되어 보세요!'}
@@ -1087,12 +1088,64 @@ async function connect(){
  if((location.hash||'').slice(1)==='study')go();
  try{room=await claude.use('room')}catch(e){room=null}
  if(room){
-  try{room.on('chat',(a)=>{const m=a&&a.text!==undefined?a:(a&&a.data)||{};if(typeof m.text!=='string')return;addChat({nick:String(m.nick||'익명').slice(0,10),text:m.text.slice(0,200),sys:!!m.sys})})}catch(e){}
-  try{room.onPeers(ch=>{const ps=ch&&Array.isArray(ch.peers)?ch.peers:Array.isArray(ch)?ch:[];lobbyPeers=ps;peers=ps.filter(p=>p.kind!=='agent').length;const p=$('#peers');if(p)p.textContent=`접속 ${Math.max(1,peers)}명`;mmTick();const w=$('#mmw');if(w)w.textContent=mmWaitText()})}catch(e){}
-  try{room.presence({nick:me.nick||'손님'})}catch(e){}
-  const ci=$('#ci');if(ci)ci.placeholder='메시지를 입력하세요';renderChat();
-  if((location.hash||'').slice(1)==='battle'&&!game)lobby();
+  wireRoom();
  }
+}
+
+function wireRoom(){
+ try{room.on('chat',(a)=>{if(a&&a.sameTab)return;const m=a&&a.text!==undefined?a:(a&&a.data)||{};if(typeof m.text!=='string')return;addChat({nick:String(m.nick||'익명').slice(0,10),text:m.text.slice(0,200),sys:!!m.sys})})}catch(e){}
+ try{room.onPeers(ch=>{const ps=ch&&Array.isArray(ch.peers)?ch.peers:Array.isArray(ch)?ch:[];lobbyPeers=ps;peers=ps.filter(p=>p.kind!=='agent').length;const p=$('#peers');if(p)p.textContent=`접속 ${Math.max(1,peers)}명`;mmTick();const w=$('#mmw');if(w)w.textContent=mmWaitText()})}catch(e){}
+ try{const r=room.presence({nick:me.nick||'손님'});if(r&&r.catch)r.catch(()=>{})}catch(e){}
+ const ci=$('#ci');if(ci)ci.placeholder='메시지를 입력하세요';renderChat();
+ if((location.hash||'').slice(1)==='battle'&&!game)lobby();
+}
+
+/* ───────── Supabase 실시간 (claude.ai 밖, 예: GitHub Pages) ─────────
+   Claude room과 같은 모양(presence·onPeers·emit·on·join·leave)으로 감싸서
+   실시간 대전·채팅 코드를 그대로 씀. 로그인한 학생만 들어올 수 있는 비공개 채널(supabase/realtime.sql 필요). */
+const RT_TOPICS=['chat'];
+const myPeer='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function sbChannel(name){
+ return new Promise((resolve,reject)=>{
+  const ch=sb.channel('mb-'+(name||'lobby'),{config:{private:true,presence:{key:myPeer},broadcast:{self:false,ack:false}}});
+  const ph=[],th={};let mine={},prev=[],ok=false,dead=false,tracking=false,again=false,cur=Object.freeze([]);
+  const build=()=>{const st=ch.presenceState()||{},out=[];
+   for(const key of Object.keys(st)){const arr=st[key]||[];const m=arr[arr.length-1]||{};const old=prev.find(p=>p.peer===key);
+    const pr=m.p&&typeof m.p==='object'?m.p:{};const by=typeof m.uid==='string'?m.uid:null;
+    out.push(Object.freeze({peer:key,by,isMe:key===myPeer||(!!by&&by===myUid),sameTab:key===myPeer,kind:'viewer',guest:false,presence:Object.freeze(pr),updatedAt:old&&JSON.stringify(old.presence)===JSON.stringify(pr)?old.updatedAt:Date.now()}))}
+   if(!out.some(p=>p.sameTab))out.push(Object.freeze({peer:myPeer,by:myUid||null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:Object.freeze(Object.assign({},mine)),updatedAt:Date.now()}));
+   return out};
+  const fire=()=>{const now=build();const joined=now.filter(p=>!prev.some(x=>x.peer===p.peer)),left=prev.filter(p=>!now.some(x=>x.peer===p.peer)),updated=now.filter(p=>{const o=prev.find(x=>x.peer===p.peer);return o&&o.updatedAt!==p.updatedAt});
+   prev=now;cur=Object.freeze(now.slice());const c={peers:cur,joined,left,updated};ph.forEach(h=>{try{h(c)}catch(e){console.error(e)}})};
+  const push=async()=>{if(!ok||dead)return;if(tracking){again=true;return}tracking=true;try{await ch.track({uid:myUid,p:mine})}catch(e){}tracking=false;if(again){again=false;push()}};
+  ch.on('presence',{event:'sync'},fire);
+  RT_TOPICS.forEach(tp=>ch.on('broadcast',{event:tp},msg=>{const pl=msg&&msg.payload||{};(th[tp]||[]).forEach(h=>{try{h({topic:tp,data:pl.data,peer:String(pl.peer||''),by:typeof pl.by==='string'?pl.by:null,isMe:!!pl.by&&pl.by===myUid,sameTab:pl.peer===myPeer,kind:'viewer',guest:false})}catch(e){console.error(e)}})}));
+  const R={name:name||'',
+   presence(patch){for(const k in patch||{}){if(patch[k]===null)delete mine[k];else mine[k]=patch[k]}if(JSON.stringify(mine).length>4000)return Promise.reject({code:'invalid_argument'});fire();push();return Promise.resolve()},
+   onPeers(h){ph.push(h);setTimeout(()=>{if(!dead)h({peers:cur,joined:cur,left:[],updated:[]})},0);return()=>{const i=ph.indexOf(h);if(i>=0)ph.splice(i,1)}},
+   peers(){return cur},
+   on(tp,h){(th[tp]=th[tp]||[]).push(h);return()=>{const a=th[tp],i=a?a.indexOf(h):-1;if(i>=0)a.splice(i,1)}},
+   emit(tp,data){if(!ok||dead)return Promise.resolve();return ch.send({type:'broadcast',event:tp,payload:{data,peer:myPeer,by:myUid}}).then(()=>{},()=>{})},
+   connected(){return ok&&!dead},
+   async leave(){if(dead)return;dead=true;try{await ch.untrack()}catch(e){}try{await sb.removeChannel(ch)}catch(e){}},
+   join(n){return sbChannel(n)}};
+  const to=setTimeout(()=>{if(!ok){dead=true;try{sb.removeChannel(ch)}catch(e){}reject({code:'upstream_error'})}},12000);
+  ch.subscribe((status,err)=>{
+   if(status==='SUBSCRIBED'){if(!ok){ok=true;clearTimeout(to);cur=Object.freeze(build());prev=cur.slice();resolve(R)}push()}
+   else if((status==='CHANNEL_ERROR'||status==='TIMED_OUT')&&!ok){clearTimeout(to);dead=true;try{sb.removeChannel(ch)}catch(e){}reject({code:'not_permitted',message:String(err&&err.message||status)})}
+  });
+ });
+}
+let rtState='off',rtBusy=false;
+function rtMsg(){return ART?'실시간 연결 중이에요. 잠시 후 다시 시도해 주세요.':!sb?'실시간 서버에 연결할 수 없어요.':rtState==='connecting'?'실시간 서버에 연결하는 중…':rtState==='fail'?'실시간 서버에 들어가지 못했어요. 관리자가 Supabase에서 supabase/realtime.sql 을 실행했는지 확인해 주세요.':'로그인하면 실시간 대전을 할 수 있어요.'}
+async function sbRealtime(on){
+ if(ART||!sb)return;
+ if(!on){if(room){const r=room;room=null;lobbyPeers=[];peers=0;try{await r.leave()}catch(e){}}if(mm)mm=null;rtState='off';return}
+ if(room||rtBusy)return;rtBusy=true;rtState='connecting';
+ try{try{await sb.realtime.setAuth()}catch(e){}
+  room=await sbChannel('');rtState='ok';wireRoom();
+ }catch(e){room=null;rtState='fail';console.warn('realtime',e);const h=(location.hash||'').slice(1);if(h==='battle'&&!game)lobby()}
+ rtBusy=false;
 }
 function refresh(){const h=(location.hash||'#home').slice(1);if(h==='rank'){rank();math(V)}else if(h==='home'||h===''){home();math(V)}}
 
