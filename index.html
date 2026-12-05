@@ -153,6 +153,19 @@ details.ex summary{cursor:pointer;font-weight:700;min-height:32px}
 textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;background:var(--card);width:100%;min-height:220px;resize:vertical}
 .bsearch{flex:1 1 200px;border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:16px;background:var(--card);min-height:44px}
 footer{padding:28px max(5vw,16px);color:var(--mute);font-size:13.5px}
+/* 1:1 대전 */
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;border-radius:16px;padding:12px 16px;background:var(--board);color:var(--chalk);margin:12px 0}
+.vs .side{min-width:0}.vs .side.r{text-align:right}.vs .nm{font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vs .x{font-family:"Black Han Sans";font-size:26px;color:var(--yel)}
+.vs .bar{height:10px;border-radius:99px;background:#ffffff22;overflow:hidden;margin-top:6px}.vs .bar i{display:block;height:100%;background:var(--yel);transition:width .4s}
+.vs .side.r .bar i{margin-left:auto;background:var(--pink,#ff6fa5)}
+.wl{font-family:"Black Han Sans";font-size:clamp(72px,16vw,150px);line-height:1;letter-spacing:.06em;text-align:center;animation:wlpop .7s cubic-bezier(.2,1.6,.4,1)}
+.wl.win{color:#ffd84a;text-shadow:0 0 18px #ffd84a99,0 6px 0 #8a5a00}
+.wl.lose{color:#8fa3b8;text-shadow:0 6px 0 #2b3440;filter:grayscale(.3)}
+.wl.draw{color:#cfe8ff;text-shadow:0 6px 0 #2b3440}
+@keyframes wlpop{0%{transform:scale(.2) rotate(-8deg);opacity:0}}
+.aibox{border-radius:18px;padding:16px 18px;margin-bottom:16px;border:2px dashed var(--line);background:var(--card)}
+.tag.ai{background:#6b4cff;color:#fff}
 @keyframes bob{50%{transform:translateY(-8px)}}
 @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
 @keyframes jump{40%{transform:translateY(-22px) rotate(-4deg)}}
@@ -288,7 +301,7 @@ const GR=['중학생','고1','고2','고3','N수생','대학생·일반'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
 const V=$('#view');
-const blank={logged:false,nick:'',region:'서울',grade:'고2',char:'sua',tool:'',points:0,owned:['sua','nyang'],best:0,bestTime:0,bestCorrect:0,games:0,correct:0,tried:0,solved:{}};
+const blank={logged:false,nick:'',region:'서울',grade:'고2',char:'sua',tool:'',points:0,owned:['sua','nyang'],best:0,bestTime:0,bestCorrect:0,games:0,correct:0,tried:0,solved:{},wins:0,losses:0,draws:0,aiLv:3,aiOk:0,aiNo:0};
 let me=Object.assign({},blank);
 /* ───────── Supabase 로그인 (학번 + 비밀번호) ─────────
    Supabase 계정은 이메일 기반이라, 학번을 아래 도메인의 가짜 주소로 바꿔 씁니다. 실제 메일은 보내지 않습니다. */
@@ -319,7 +332,7 @@ function authErr(e){const m=String((e&&e.message)||e||'');
  return '오류: '+m}
 let db=null,uid=null,room=null,dbRO=false,rankRows=[],rankState='loading',peers=0,chatLog=[],afterLogin='home';
 let writing=false,dirty=false;
-function pub(){return{nick:me.nick,region:me.region,grade:me.grade,char:me.char,tool:me.tool,points:me.points,best:me.best,bestTime:me.bestTime,bestCorrect:me.bestCorrect,games:me.games,correct:me.correct,tried:me.tried,owned:me.owned,solved:me.solved,updated:Date.now()}}
+function pub(){return{nick:me.nick,region:me.region,grade:me.grade,char:me.char,tool:me.tool,points:me.points,best:me.best,bestTime:me.bestTime,bestCorrect:me.bestCorrect,games:me.games,correct:me.correct,tried:me.tried,owned:me.owned,solved:me.solved,wins:me.wins,losses:me.losses,draws:me.draws,aiLv:me.aiLv,updated:Date.now()}}
 async function push(){if(!db||!uid||!me.logged||dbRO)return;if(writing){dirty=true;return}writing=true;
  try{await db.doc('players/'+uid).set(pub())}catch(e){if(e&&e.code==='invalid_argument'){dbRO=true;toast('이 계정은 보기 전용이라 랭킹에 저장되지 않아요')}else if(e&&e.code==='unavailable'){setTimeout(()=>{dirty=true},1500)}}
  writing=false;if(dirty){dirty=false;push()}}
@@ -336,7 +349,7 @@ let timer=null,game=null,practice=null,studyF={s:'c1',p:0};
 function go(){clearInterval(timer);const h=(location.hash||'#home').slice(1);const v=['home','login','study','solve','battle','rank','shop','board'].includes(h)?h:'home';
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v||(v==='solve'&&a.dataset.v==='study')));
  if(['study','solve','battle','shop','board'].includes(v)&&!me.logged){afterLogin=v;location.hash='#login';return}
- if(v!=='battle'&&game&&!game.done)game=null;
+ if(v!=='battle'&&game&&!game.done){if(game.pvp)pvpForfeit();game=null}
  ({home,login,study,solve,battle,rank,shop,board})[v]();math(V);window.scrollTo(0,0)}
 addEventListener('hashchange',go);
 
@@ -447,19 +460,20 @@ function login(){
 
 /* ───────── 과목별 풀이 ───────── */
 function study(){
- const list=Q.filter(q=>q.s===studyF.s&&(!studyF.p||q.p===studyF.p));
+ const list=allQ().filter(q=>q.s===studyF.s&&(studyF.p===-1?q.ai:!studyF.p||q.p===studyF.p));
  V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">수능 수학 연습</div><h1>${SN[studyF.s]}</h1><p>${SUBJ.find(s=>s.id===studyF.s).units}</p>
   <div class="row" id="sj">${SUBJ.map(s=>`<button class="chip${s.id===studyF.s?' on':''}" data-s="${s.id}" style="${s.id===studyF.s?'background:var(--yel);color:#201a05;border-color:var(--yel)':'background:transparent;color:var(--chalk);border-color:#ffffff40'}">${s.name}</button>`).join('')}</div></div></section>
  <section class="band"><div class="wrap">
-  <div class="row" id="pf" style="margin-bottom:16px">${[0,2,3,4].map(p=>`<button class="chip${p===studyF.p?' on':''}" data-p="${p}">${p?p+'점 문제':'전체'}</button>`).join('')}<span class="mute small" style="margin-left:auto">맞히면 배점×10 포인트</span></div>
-  <div class="qlist">${list.map((q,i)=>`<button class="qi" data-i="${i}"><div class="row" style="gap:8px"><span class="tag p${q.p}">${q.p}점</span><b>${i+1}번</b>${me.solved[q.id]?'<span class="done">✓ 맞힘</span>':''}</div><div class="t">${esc(q.q)}</div></button>`).join('')}</div>
+  <div class="row" id="pf" style="margin-bottom:16px">${[0,2,3,4,-1].map(p=>`<button class="chip${p===studyF.p?' on':''}" data-p="${p}">${p===-1?'AI 문제 ('+AIQ.filter(q=>q.s===studyF.s).length+')':p?p+'점 문제':'전체'}</button>`).join('')}<span class="mute small" style="margin-left:auto">맞히면 배점×10 포인트</span></div>
+  ${aiBox()}<div class="qlist">${list.length?'':'<p class="mute">아직 문제가 없어요. 위에서 AI 새 문제를 만들어 보세요!</p>'}${list.map((q,i)=>`<button class="qi" data-i="${i}"><div class="row" style="gap:8px"><span class="tag p${q.p}">${q.p}점</span>${q.ai?'<span class="tag ai">AI Lv.'+q.lv+'</span>':''}<b>${i+1}번</b>${me.solved[q.id]?'<span class="done">✓ 맞힘</span>':''}</div><div class="t">${esc(q.q)}</div></button>`).join('')}</div>
   <div class="row" style="margin-top:18px"><button class="btn" id="startAll">처음부터 차례로 풀기</button></div>
  </div></section>`;
  V.querySelectorAll('#sj button').forEach(b=>b.onclick=()=>{studyF.s=b.dataset.s;study();math(V)});
  V.querySelectorAll('#pf button').forEach(b=>b.onclick=()=>{studyF.p=+b.dataset.p;study();math(V)});
  const start=i=>{practice={list,i,streak:0};location.hash='#solve'};
  V.querySelectorAll('.qi').forEach(b=>b.onclick=()=>start(+b.dataset.i));
- $('#startAll').onclick=()=>start(0);
+ $('#startAll').onclick=()=>{if(list.length)start(0)};
+ aiBind();
 }
 const LINES={idle:['천천히 읽고 조건부터 표시해 봐!','어디서 막히는지 같이 보자','이 문제, 공식 하나면 풀려요'],happy:['정답! 완벽해요','역시 실력자!','좋아, 다음 문제도 가자!'],sad:['아깝다! 해설을 같이 보자','괜찮아, 틀린 문제가 진짜 공부야','여기서 실수하기 쉬워요']};
 const say=m=>LINES[m][Math.floor(Math.random()*3)];
@@ -470,7 +484,7 @@ function solve(){
  const tool=TOOLS[me.tool]&&TOOLS[me.tool].svg?TOOLS[me.tool].svg:'';
  V.innerHTML=`<section class="band"><div class="wrap solve">
   <aside class="coach chalk"><div><div class="bub" id="bub">${say('idle')}</div></div><div id="cw">${coach('idle')}</div><div><b>${esc((CH[me.char]||CH.sua).name)}</b><div class="tool">${tool}</div><div class="small" style="opacity:.8">연속 정답 ${practice.streak}</div></div></aside>
-  <div class="qcard"><div class="row"><span class="tag p${q.p}">${q.p}점</span><b>${SN[q.s]} · ${i+1}/${list.length}</b><a href="#study" class="mute small" style="margin-left:auto">목록으로</a></div>
+  <div class="qcard"><div class="row"><span class="tag p${q.p}">${q.p}점</span>${q.ai?`<span class="tag ai">AI Lv.${q.lv}</span>`:''}<b>${SN[q.s]}${q.u?' · '+esc(q.u):''} · ${i+1}/${list.length}</b><a href="#study" class="mute small" style="margin-left:auto">목록으로</a></div>
    <div class="qtext">${esc(q.q)}</div>
    <div class="ch" id="ch">${P.map((o,k)=>`<button class="opt" data-k="${k}"><span class="n">${k+1}</span><span>${esc(q.c[o])}</span></button>`).join('')}</div>
    <div id="after"></div></div>
@@ -478,11 +492,11 @@ function solve(){
  V.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
   const k=+b.dataset.k,ok=k===ca;V.querySelectorAll('.opt').forEach(x=>x.disabled=true);
   V.querySelectorAll('.opt')[ca].classList.add('ok');if(!ok)b.classList.add('no');
-  me.tried++;let gain=0;
+  me.tried++;let gain=0;const lv0=me.aiLv;if(q.ai&&!me.solved[q.id])aiLearn(q,ok);
   if(ok){practice.streak++;if(!me.solved[q.id]){gain=q.p*10}else gain=q.p*2;if(practice.streak%3===0)gain+=10;me.points+=gain;me.correct++;me.solved[q.id]=true}else practice.streak=0;
   save();
   $('#cw').innerHTML=coach(ok?'happy':'sad');$('#bub').textContent=say(ok?'happy':'sad');
-  const A=$('#after');A.innerHTML=`<div class="row" style="margin-top:16px"><span class="res ${ok?'ok':'no'}">${ok?'정답!':'오답'}</span><span class="mute">정답 ${NUM[ca]}${gain?` · +${gain}P`:''}</span></div>${solBox(q,ca)}<div class="row" style="margin-top:14px">${i>0?'<button class="btn ghost" id="pv">이전 문제</button>':''}${i<list.length-1?'<button class="btn" id="nx">다음 문제</button>':'<a class="btn" href="#study">목록으로</a>'}</div>`;
+  const A=$('#after');A.innerHTML=`<div class="row" style="margin-top:16px"><span class="res ${ok?'ok':'no'}">${ok?'정답!':'오답'}</span><span class="mute">정답 ${NUM[ca]}${gain?` · +${gain}P`:''}</span>${me.aiLv!==lv0?`<span class="tag ai">AI 난이도 Lv.${lv0} → Lv.${me.aiLv}</span>`:''}</div>${q.ai?`<p class="mute small">AI가 만든 문제예요 (만든 사람: ${esc(q.by)}). 두 번 풀어 정답을 확인했지만 틀린 곳이 있을 수 있어요.</p>`:''}${solBox(q,ca)}<div class="row" style="margin-top:14px">${i>0?'<button class="btn ghost" id="pv">이전 문제</button>':''}${i<list.length-1?'<button class="btn" id="nx">다음 문제</button>':'<a class="btn" href="#study">목록으로</a>'}</div>`;
   math(A);A.scrollIntoView({behavior:'smooth',block:'nearest'});
   const nx=$('#nx');if(nx)nx.onclick=()=>{practice.i++;solve();math(V);window.scrollTo(0,0)};
   const pv=$('#pv');if(pv)pv.onclick=()=>{practice.i--;solve();math(V)};
@@ -504,29 +518,35 @@ function battle(){
 }
 let bSubj='all';
 function lobby(){
- const B=$('#bt');
+ const B=$('#bt');if(!B)return;
+ const searching=mm&&mm.state!=='idle';
  B.innerHTML=`<div class="card"><h2>대국 준비</h2><p class="mute">출제 범위를 고르세요. 2점·3점·4점이 섞여 나오고, 문제를 넘기면 다시 돌아갈 수 없어요.</p>
-  <div class="row" id="bs">${[{id:'all',name:'전 과목'},...SUBJ].map(s=>`<button class="chip${s.id===bSubj?' on':''}" data-s="${s.id}">${s.name}</button>`).join('')}</div>
+  <div class="row" id="bs">${[{id:'all',name:'전 과목'},...SUBJ].map(s=>`<button class="chip${s.id===bSubj?' on':''}" data-s="${s.id}"${searching?' disabled':''}>${s.name}</button>`).join('')}</div>
   <div class="cb" style="margin:18px 0" aria-hidden="true">${Array.from({length:10},(_,i)=>`<div>${i===0?'<span class="pc">♞</span>':i===9?'♚':''}</div>`).join('')}</div>
-  <div class="row"><button class="btn pink" id="go">대국 시작</button><span class="mute">내 최고 기록 <b>${me.best.toLocaleString()}</b>점</span></div></div>`;
+  <div class="row"><button class="btn" id="go"${searching?' disabled':''}>혼자 대국</button><span class="mute">내 최고 기록 <b>${me.best.toLocaleString()}</b>점</span></div></div>
+  <div class="card" style="margin-top:14px"><h2>실시간 1:1 대전</h2>
+  <p class="mute">지금 접속한 사람과 <b>같은 10문제</b>를 동시에 풀어요. 점수가 높은 사람이 <b style="color:var(--ok)">WIN</b>, 낮은 사람이 <b style="color:var(--bad)">LOSE</b>! 점수가 같으면 더 빨리 끝낸 사람이 이겨요.</p>
+  <p class="small">내 전적 <b>${me.wins}승 ${me.losses}패 ${me.draws}무</b></p>
+  <div id="mmbox">${!room?'<p class="mute small">실시간 대전은 claude.ai의 수학 대국 페이지에서 Claude 계정으로 열었을 때 쓸 수 있어요.</p>':searching?`<div class="row"><span class="res" style="font-size:20px">상대를 찾는 중…</span><span class="mute small" id="mmw">${esc(mmWaitText())}</span><button class="btn ghost" id="mmx">취소</button></div><p class="mute small">같은 출제 범위(${esc(bSubj==='all'?'전 과목':SN[bSubj])})를 고른 사람과 연결돼요. 친구에게 이 페이지를 열고 같은 범위로 대전 찾기를 누르라고 해 보세요.</p>`:`<div class="row"><button class="btn pink" id="mmgo">대전 상대 찾기</button><span class="mute small" id="mmw">${esc(mmWaitText())}</span></div>`}</div></div>`;
  V.querySelectorAll('#bs button').forEach(b=>b.onclick=()=>{bSubj=b.dataset.s;lobby()});
- $('#go').onclick=()=>{const pool=bSubj==='all'?Q:Q.filter(q=>q.s===bSubj);game={qs:shuffle(pool).slice(0,10),perms:Array.from({length:10},perm),i:0,ans:[],t0:Date.now(),done:false,subj:bSubj};play()};
+ $('#go').onclick=()=>{const pool=bSubj==='all'?allQ():allQ().filter(q=>q.s===bSubj);game={qs:shuffle(pool).slice(0,10),perms:Array.from({length:10},perm),i:0,ans:[],t0:Date.now(),done:false,subj:bSubj};play()};
+ const g=$('#mmgo');if(g)g.onclick=mmStart;const x=$('#mmx');if(x)x.onclick=()=>{mmStop();lobby()};
 }
 function play(){
  const B=$('#bt'),q=game.qs[game.i],P=game.perms[game.i],ca=P.indexOf(q.a);
  const el=()=>(Date.now()-game.t0)/1000;
  const tool=TOOLS[me.tool]&&TOOLS[me.tool].svg?TOOLS[me.tool].svg:'';
  B.innerHTML=`<div class="cb" aria-label="진행 ${game.i}/10">${game.qs.map((_,k)=>{const a=game.ans[k];return `<div class="${a?a.ok?'ok':'no':''}">${k===game.i?'<span class="pc">♞</span>':k===9&&game.i<9?'<span style="position:relative;z-index:2">♚</span>':''}</div>`}).join('')}</div>
- <div class="hud"><div class="card"><span class="mute small">문제</span><b>${game.i+1}/10</b></div><div class="card"><span class="mute small">경과 시간</span><b id="tm">${fmt(el())}</b></div><div class="card"><span class="mute small">정답</span><b>${game.ans.filter(a=>a.ok).length}</b></div></div>
+ ${game.pvp?`<div class="vs" id="vsbar">${vsBar()}</div>`:''}<div class="hud"><div class="card"><span class="mute small">문제</span><b>${game.i+1}/10</b></div><div class="card"><span class="mute small">경과 시간</span><b id="tm">${fmt(el())}</b></div><div class="card"><span class="mute small">정답</span><b>${game.ans.filter(a=>a.ok).length}</b></div></div>
  <div class="solve" style="grid-template-columns:minmax(0,170px) minmax(0,1fr)"><aside class="coach chalk" style="top:78px"><div class="bub" id="bub" style="font-size:14px">${game.i?say(game.ans[game.i-1].ok?'happy':'sad'):'집중! 시작한다'}</div><div id="cw">${coach(game.i?game.ans[game.i-1].ok?'happy':'sad':'idle')}</div><div class="tool">${tool}</div></aside>
  <div class="qcard"><div class="row"><span class="tag p${q.p}">${q.p}점</span><b>${SN[q.s]}</b><button class="chip" id="quit" style="margin-left:auto">기권</button></div><div class="qtext">${esc(q.q)}</div>
  <div class="ch">${P.map((o,k)=>`<button class="opt" data-k="${k}"><span class="n">${k+1}</span><span>${esc(q.c[o])}</span></button>`).join('')}</div></div></div>`;
  math(B);
  clearInterval(timer);timer=setInterval(()=>{const t=$('#tm');if(!t||!game){clearInterval(timer);return}t.textContent=fmt(el());if(el()>=LIMIT){clearInterval(timer);while(game.ans.length<10)game.ans.push({k:-1,ok:false});finish()}},500);
- $('#quit').onclick=()=>{clearInterval(timer);game=null;toast('대국을 그만뒀어요');lobby()};
+ $('#quit').onclick=()=>{clearInterval(timer);if(game.pvp){if(!confirm('기권하면 LOSE 처리돼요. 그만둘까요?')){play();return}pvpForfeit()}game=null;toast('대국을 그만뒀어요');lobby()};
  B.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
   const k=+b.dataset.k,ok=k===ca;B.querySelectorAll('.opt').forEach(x=>x.disabled=true);b.classList.add(ok?'ok':'no');
-  game.ans.push({k,ok});$('#cw').innerHTML=coach(ok?'happy':'sad');$('#bub').textContent=ok?'정답!':'아쉽다!';
+  game.ans.push({k,ok});$('#cw').innerHTML=coach(ok?'happy':'sad');$('#bub').textContent=ok?'정답!':'아쉽다!';pvpSend();
   setTimeout(()=>{if(!game)return;game.i++;if(game.i>=10){clearInterval(timer);finish()}else play()},650);
  });
 }
@@ -538,18 +558,226 @@ function finish(){
  me.points+=gain;me.games++;me.tried+=10;me.correct+=nc;game.qs.forEach((q,k)=>{if(game.ans[k]&&game.ans[k].ok)me.solved[q.id]=true});
  if(score>me.best||(score===me.best&&sec<me.bestTime)){me.best=score;me.bestTime=Math.round(sec);me.bestCorrect=nc}
  save();
+ if(game.pvp){pvpSend();pvpJudge();result();return}
  if(room&&me.logged){try{room.emit('chat',{sys:1,nick:me.nick,text:`${me.nick}님이 경쟁전에서 ${score.toLocaleString()}점 (${nc}/10, ${fmt(sec)})을 기록했어요!`,t:Date.now()})}catch(e){}}
  addChat({sys:1,text:`내 기록: ${score.toLocaleString()}점 · ${nc}/10 · ${fmt(sec)}`});
  result();
 }
 function result(){
  const g=game,B=$('#bt');
- B.innerHTML=`<div class="chalk" style="border-radius:20px;padding:20px"><div class="row" style="align-items:center"><div style="width:130px" class="${g.nc>=6?'happy':''}">${(CH[me.char]||CH.sua).d(g.nc>=6?'happy':'sad')}</div><div style="flex:1"><div class="hand">${g.newBest?'신기록!':'대국 종료'}</div><div style="font-family:'Black Han Sans';font-size:clamp(40px,7vw,60px);line-height:1;color:var(--yel)">${g.score.toLocaleString()}점</div>
+ B.innerHTML=`${g.pvp?`<div class="chalk" style="border-radius:20px;padding:20px;margin-bottom:14px" id="pvpres">${pvpResHtml()}</div>`:''}<div class="chalk" style="border-radius:20px;padding:20px"><div class="row" style="align-items:center"><div style="width:130px" class="${g.nc>=6?'happy':''}">${(CH[me.char]||CH.sua).d(g.nc>=6?'happy':'sad')}</div><div style="flex:1"><div class="hand">${g.newBest?'신기록!':'대국 종료'}</div><div style="font-family:'Black Han Sans';font-size:clamp(40px,7vw,60px);line-height:1;color:var(--yel)">${g.score.toLocaleString()}점</div>
  <p style="margin:8px 0 0">정답 ${g.nc}/10 · 배점 합 ${g.raw}점 × 100 + 시간 보너스 ${g.bonus} · 걸린 시간 ${fmt(g.sec)}<br><b style="color:var(--yel)">+${g.gain}P 획득</b>${g.nc===10?' (전부 정답 보너스 100P 포함)':''}</p></div></div>
  <div class="cb" style="margin-top:14px">${g.qs.map((q,k)=>`<div class="${g.ans[k]&&g.ans[k].ok?'ok':'no'}"><span style="position:relative;z-index:2;font-size:14px;font-weight:900">${k+1}</span></div>`).join('')}</div>
  <div class="row" style="margin-top:16px"><button class="btn" id="again">다시 도전</button><a class="btn ghost" href="#rank" style="color:var(--chalk)">랭킹 보기</a></div></div>
  <h2 style="margin-top:26px">문제별 해설</h2><div style="display:grid;gap:10px">${g.qs.map((q,k)=>{const a=g.ans[k]||{k:-1,ok:false},P=g.perms[k],ca=P.indexOf(q.a);return `<details class="ex"${a.ok?'':' open'}><summary><span class="tag p${q.p}">${q.p}점</span> ${k+1}번 · ${SN[q.s]} · <b style="color:${a.ok?'var(--ok)':'var(--bad)'}">${a.ok?'정답':'오답'}</b> <span class="mute small">(내 답 ${a.k>=0?NUM[a.k]:'없음'} / 정답 ${NUM[ca]})</span></summary><div class="qtext" style="font-size:16px">${esc(q.q)}</div><div class="small">${P.map((o,j)=>`<span style="margin-right:14px;white-space:nowrap;${j===ca?'font-weight:900;color:var(--ok)':''}">${NUM[j]} ${esc(q.c[o])}</span>`).join('')}</div>${solBox(q,ca)}</details>`}).join('')}</div>`;
- math(B);$('#again').onclick=()=>{game=null;lobby()};
+ math(B);$('#again').onclick=()=>{if(game&&game.pvp)pvpLeave();game=null;lobby()};if(g.pvp)pvpRefresh();
+}
+
+/* ───────── AI 출제 (sample: 보는 사람의 Claude 사용량으로 문제를 만들고, 다른 모델 호출로 다시 풀어 검증) ───────── */
+let sampler=null,AIQ=[],aiBusy=false,aiMsg='',aiCtl=null;
+const allQ=()=>Q.concat(AIQ);
+const lvPts=lv=>lv<=3?2:lv<=7?3:4;
+const LVDESC=['','교과서 기본','교과서 응용','수능 2점~쉬운 3점','수능 3점','수능 3점 고난도','수능 쉬운 4점','수능 4점','수능 4점 고난도','준킬러','킬러'];
+const clip=(v,n)=>String(v==null?'':v).replace(/[\u0000-\u0008\u000b-\u001f​-‏‪-‮]/g,'').slice(0,n);
+function aiClean(u,nick,x){
+ if(!x||typeof x!=='object'||!SN[x.s])return null;
+ const c=Array.isArray(x.c)?x.c.slice(0,5).map(v=>clip(v,300)):[];if(c.length!==5||c.some(v=>!v.trim()))return null;
+ const a=Number(x.a);if(!(a>=0&&a<=4&&a===Math.floor(a)))return null;
+ const e=Array.isArray(x.e)?x.e.slice(0,8).map(v=>clip(v,600)).filter(v=>v.trim()):[];
+ const q=clip(x.q,900);if(!q.trim()||!e.length)return null;
+ const lv=Math.min(10,Math.max(1,Number(x.lv)||1)|0);
+ return {id:'ai_'+String(u).slice(0,40)+'_'+clip(x.k,20),ai:true,s:x.s,p:[2,3,4].includes(+x.p)?+x.p:lvPts(lv),lv,u:clip(x.u,30),q,c,a,e,by:clip(nick,20)||'익명',at:Number(x.at)||0};
+}
+function aiListen(){
+ if(!db)return;
+ try{db.collection('aiq').limit(300).onSnapshot(snap=>{
+  const out=[];snap.docs.forEach(d=>{const v=items(d);v.items.forEach(x=>{const q=aiClean(d.id,v.nick,x);if(q)out.push(q)})});
+  out.sort((a,b)=>a.lv-b.lv||a.at-b.at);AIQ=out;
+  const h=(location.hash||'').slice(1);if(h==='study'&&!aiBusy){study();math(V)}
+ },()=>{})}catch(e){}
+}
+function aiLearn(q,ok){
+ me.aiOk=(me.aiOk||0)+(ok?1:0);me.aiNo=(me.aiNo||0)+(ok?0:1);
+ // 맞히면 한 단계 어렵게, 틀리면 한 단계 쉽게 (내 수준에 맞춰 계속 조절)
+ if(ok&&q.lv>=me.aiLv-1)me.aiLv=Math.min(10,me.aiLv+1);
+ if(!ok&&q.lv<=me.aiLv)me.aiLv=Math.max(1,me.aiLv-1);
+ if(!ok&&q.u){me.aiWeak=Object.assign({},me.aiWeak||{});me.aiWeak[q.u]=(me.aiWeak[q.u]||0)+1}
+}
+function aiBox(){
+ if(!ART)return `<div class="aibox"><b>AI 새 문제 만들기</b><p class="mute small" style="margin:6px 0 0">AI 출제는 claude.ai의 수학 대국 페이지에서 열었을 때만 쓸 수 있어요.</p></div>`;
+ const mine=AIQ.filter(q=>q.s===studyF.s).length;
+ return `<div class="aibox"><div class="row" style="align-items:center"><div style="flex:1;min-width:220px"><b>AI 새 문제 만들기</b> <span class="tag ai">내 AI 난이도 Lv.${me.aiLv} · ${LVDESC[me.aiLv]}</span>
+ <p class="mute small" style="margin:6px 0 0">AI가 ${esc(SN[studyF.s])} 새 문제 3개를 지금 내 수준(Lv.${me.aiLv})에 맞춰 만들고, 다른 AI가 한 번 더 풀어서 정답이 맞는 문제만 추가해요. 맞히면 다음 문제가 더 어려워지고, 틀리면 조금 쉬워져요. 만든 문제는 모두가 함께 풀 수 있게 쌓여요 (지금 ${mine}문제).</p>
+ <p class="mute small" style="margin:4px 0 0">문제를 만들 때 내 Claude 사용량이 쓰이고, 처음 한 번은 허락을 물어봐요. 1~2분쯤 걸려요.</p></div>
+ <div class="row">${aiBusy?'<button class="btn ghost" id="aiStop">멈추기</button>':`<button class="btn pink" id="aiGo"${sampler?'':' disabled'}>AI 새 문제 3개 만들기</button>`}</div></div>
+ <div class="small" id="aiMsg" role="status" style="margin-top:8px">${esc(aiMsg||(sampler?'':'AI 연결을 기다리는 중…'))}</div></div>`;
+}
+function aiBind(){const g=$('#aiGo');if(g)g.onclick=aiGen;const x=$('#aiStop');if(x)x.onclick=()=>{if(aiCtl)aiCtl.abort()}}
+function aiSay(t){aiMsg=t;const m=$('#aiMsg');if(m)m.textContent=t}
+const AIERR={not_granted:'AI 사용을 허락하지 않아서 만들 수 없어요.',sampling_disabled:'이 계정에서는 AI를 쓸 수 없어요.',not_declared:'AI 기능이 꺼져 있어요.',rate_limited:'AI를 너무 자주 불렀거나 사용량 한도에 닿았어요. 잠시 후 다시 해 보세요.',session_expired:'claude.ai에 다시 로그인해 주세요.',invalid_json:'AI 답을 읽지 못했어요. 다시 눌러 주세요.',refused:'AI가 이 요청을 거절했어요.',cancelled:'멈췄어요.'};
+async function aiGen(){
+ if(aiBusy||!sampler)return;
+ const subj=studyF.s,S=SUBJ.find(x=>x.id===subj),lv=me.aiLv;
+ aiBusy=true;aiCtl=new AbortController();aiMsg='AI가 문제를 만드는 중… (1/2)';study();math(V);
+ const seen=allQ().filter(q=>q.s===subj&&(!q.ai||q.id.startsWith('ai_'+uid+'_'))).slice(-25).map(q=>'- '+q.q.slice(0,90)).join('\n');
+ const weak=Object.entries(me.aiWeak||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', ');
+ const acc=(me.aiOk||0)+(me.aiNo||0)?Math.round(100*(me.aiOk||0)/((me.aiOk||0)+(me.aiNo||0)))+'%':'아직 없음';
+ const prompt=`너는 한국 대학수학능력시험(수능) 수학 출제위원이다. 아래 조건으로 새 5지선다 문제 3개를 만들어라.
+과목: ${S.name}
+이 과목의 단원: ${S.units}
+난이도: ${lv}/10 (${LVDESC[lv]}). 1은 교과서 기본, 5는 수능 3점, 8은 수능 4점, 10은 킬러 문항 수준이다. 3문제 모두 이 난이도 근처로, 마지막 문제는 한 단계 더 어렵게.
+학생 정보: AI 문제 정답률 ${acc}${weak?`, 자주 틀린 단원: ${weak} (이 단원을 하나 이상 포함)`:''}.
+규칙:
+- 2022 개정 교육과정 범위 안에서, 그림 없이 글과 수식만으로 풀 수 있게.
+- 정답은 반드시 하나. 보기 5개는 서로 다른 값이고 그럴듯한 오답으로.
+- 수식은 인라인 LaTeX로 $...$ 안에 쓴다 (예: $\\lim_{x\\to 1}\\frac{x^2-1}{x-1}$). $$는 쓰지 않는다.
+- 해설은 3~6단계, 단계마다 한국어 문장과 계산을 함께 쓴다. 해설에 보기 번호(①, 3번 등)는 쓰지 말고 값으로 말한다.
+- 아래 이미 있는 문제와 겹치지 않게.
+이미 있는 문제:
+${seen||'(없음)'}
+JSON 배열 하나만 답하라. 형식:
+[{"unit":"단원 이름","q":"문제","c":["보기1","보기2","보기3","보기4","보기5"],"a":정답 보기 번호(1~5),"e":["풀이 1단계","풀이 2단계"]}]`;
+ try{
+  const arr=await sampler.json(prompt,{signal:aiCtl.signal,cache:false});
+  const cand=(Array.isArray(arr)?arr:[]).slice(0,3).map(x=>x&&typeof x==='object'?{u:clip(x.unit,30),q:clip(x.q,900),c:Array.isArray(x.c)?x.c.map(v=>clip(v,300)):[],a:Number(x.a)-1,e:Array.isArray(x.e)?x.e.map(v=>clip(v,600)):[]}:null).filter(x=>x&&x.q.trim()&&x.c.length===5&&x.a>=0&&x.a<=4&&x.e.length);
+  if(!cand.length){aiSay('AI가 만든 문제 형식이 맞지 않았어요. 다시 눌러 주세요.');return}
+  aiSay(`AI가 만든 ${cand.length}문제를 다른 AI가 다시 풀어서 확인하는 중… (2/2)`);
+  const vp=`다음 5지선다 수학 문제들을 각각 처음부터 독립적으로, 신중하게 계산해서 풀어라. 문제에 오류가 있거나 정답이 하나로 정해지지 않으면 a를 0으로 하라.
+${cand.map((x,i)=>`[문제 ${i}] ${x.q}\n${x.c.map((c,j)=>`(${j+1}) ${c}`).join('\n')}`).join('\n\n')}
+JSON 배열 하나만 답하라. 형식: [{"i":문제 번호,"a":정답 보기 번호(1~5, 확실하지 않으면 0)}]`;
+  const ver=await sampler.json(vp,{signal:aiCtl.signal,modelTier:'complex',cache:false});
+  const okIdx=new Set((Array.isArray(ver)?ver:[]).filter(v=>v&&cand[Number(v.i)]&&Number(v.a)-1===cand[Number(v.i)].a).map(v=>Number(v.i)));
+  const good=cand.filter((x,i)=>okIdx.has(i));
+  if(!good.length){aiSay('검증에서 정답이 맞지 않아 이번 문제는 버렸어요. 다시 눌러 주세요.');return}
+  const at=Date.now(),newItems=good.map((x,i)=>({k:rnd(),s:subj,p:lvPts(lv+(i===good.length-1&&good.length>1?1:0)),lv:Math.min(10,lv+(i===good.length-1&&good.length>1?1:0)),u:x.u,q:x.q,c:x.c,a:x.a,e:x.e,at:at+i}));
+  if(db&&uid){await editDoc('aiq',uid,its=>its.concat(newItems).slice(-45))}
+  else{newItems.forEach(x=>{const q=aiClean('me',me.nick,x);if(q)AIQ.push(q)})}
+  aiSay(`새 문제 ${good.length}개를 추가했어요!${good.length<cand.length?` (검증에 실패한 ${cand.length-good.length}문제는 버렸어요)`:''} 아래 'AI 문제'에서 풀어 보세요.`);
+  studyF.p=-1;
+ }catch(e){
+  const c=e&&e.code;aiSay(AIERR[c]||'문제를 만들지 못했어요. 잠시 후 다시 눌러 주세요.');
+  if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c))sampler=null;
+ }finally{aiBusy=false;aiCtl=null;if((location.hash||'').slice(1)==='study'){study();math(V)}}
+}
+
+/* ───────── 실시간 1:1 대전 (room: 로비 presence로 짝 찾기 → 이름 있는 방에서 진행 상황 공유) ───────── */
+let mm=null,lobbyPeers=[];
+const hs=t=>{let h=2166136261;for(const c of String(t)){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const rng=seed=>{let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+function sshuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const cleanNick=v=>String(v||'').replace(/[\u0000-\u001f​-‏‪-‮⁠-⁯]/g,'').trim().slice(0,10)||'상대';
+const num=(v,lo,hi)=>{v=Number(v);return isFinite(v)?Math.min(hi,Math.max(lo,v)):lo};
+function mmWaiting(){return lobbyPeers.filter(p=>p.kind==='viewer'&&p.presence&&p.presence.mm&&typeof p.presence.mm==='object'&&p.presence.mm.s===(mm?mm.s:bSubj)&&(!p.isMe||p.sameTab))}
+function mmWaitText(){if(!room)return '';const n=lobbyPeers.filter(p=>p.kind==='viewer'&&p.presence&&p.presence.mm&&!p.sameTab).length;return n?`지금 대전 상대를 찾는 사람 ${n}명`:'지금 대전을 기다리는 사람이 없어요'}
+function mmStart(){
+ if(!room){toast('실시간 대전은 claude.ai 페이지에서만 돼요');return}
+ mm={state:'search',s:bSubj,t:Date.now(),tries:0};
+ room.presence({nick:me.nick||'손님',mm:{s:bSubj,t:mm.t,w:null}}).catch(()=>{});
+ lobby();setTimeout(mmTick,50);
+}
+function mmStop(){if(mm&&mm.r){try{mm.r.leave()}catch(e){}}clearTimeout(mm&&mm.to);mm=null;if(room)room.presence({mm:null}).catch(()=>{})}
+function mmTick(){
+ if(!mm||mm.state!=='search'||!room)return;
+ const mine=lobbyPeers.find(p=>p.sameTab);if(!mine)return;
+ // 이미 다른 사람과 짝지어진 사람(w가 내가 아닌 사람)은 빼고, 먼저 기다린 순서대로 둘씩 짝
+ const list=mmWaiting().filter(p=>{const w=p.presence.mm.w;return !w||w===mine.peer||p.sameTab}).sort((a,b)=>(num(a.presence.mm.t,0,9e15)-num(b.presence.mm.t,0,9e15))||(a.peer<b.peer?-1:1));
+ const i=list.findIndex(p=>p.sameTab);if(i<0)return;
+ const opp=list[i^1];if(!opp)return;
+ const pair=[mine.peer,opp.peer].sort(),id='m-'+hs(pair.join('/')).toString(36)+'-'+hs(pair.join('/')+'#'+mm.s).toString(36);
+ mm.state='join';mm.opp={peer:opp.peer,nick:cleanNick(opp.presence.nick),by:opp.by};mm.id=id;
+ room.presence({mm:{s:mm.s,t:mm.t,w:opp.peer}}).catch(()=>{});
+ mmJoin(id);
+}
+async function mmJoin(id){
+ const back=why=>{if(!mm||mm.id!==id)return;try{mm.r&&mm.r.leave()}catch(e){}mm.r=null;mm.state='search';mm.tries++;mm.t=Date.now();if(room)room.presence({mm:{s:mm.s,t:mm.t,w:null}}).catch(()=>{});if(why)toast(why);if(location.hash==='#battle'&&!game)lobby();setTimeout(mmTick,300)};
+ let r;try{r=await room.join(id)}catch(e){back('대전 방에 들어가지 못했어요. 다시 찾는 중…');return}
+ if(!mm||mm.id!==id){try{r.leave()}catch(e){}return}
+ mm.r=r;r.presence({nick:me.nick||'손님',char:me.char,ready:1,i:0,nc:0,raw:0,sec:0,done:false}).catch(()=>{});
+ mm.to=setTimeout(()=>{if(mm&&mm.id===id&&mm.state==='join')back('상대가 응답하지 않아 다시 찾는 중…')},12000);
+ r.onPeers(ch=>{
+  const ps=ch&&ch.peers||[];const o=ps.find(p=>p.peer===(mm&&mm.opp&&mm.opp.peer));
+  if(mm&&mm.id===id&&mm.state==='join'&&o&&o.presence&&o.presence.ready){clearTimeout(mm.to);pvpBegin(r,o)}
+  if(game&&game.pvp&&game.pvp.id===id){
+   if(o)pvpOpp(o.presence);
+   const left=(ch.left||[]).some(p=>p.peer===game.pvp.opp.peer);
+   if(left&&!game.pvp.oppDone){game.pvp.oppGone=true;pvpJudge();pvpRefresh();if(!game.done)toast('상대가 대전에서 나갔어요. 끝까지 풀면 승리!')}
+  }
+ });
+}
+function pvpBegin(r,o){
+ const id=mm.id,subj=mm.s,opp=mm.opp;mm.state='play';
+ if(room)room.presence({mm:null}).catch(()=>{});
+ const R=rng(hs(id));const pool=subj==='all'?Q:Q.filter(q=>q.s===subj); // 양쪽이 같은 문제를 받도록 기본 문제에서 같은 순서로 뽑음
+ game={qs:sshuffle(pool,R).slice(0,10),perms:Array.from({length:10},()=>sshuffle([0,1,2,3,4],R)),i:0,ans:[],t0:Date.now(),done:false,subj,
+  pvp:{id,r,opp,o:{i:0,nc:0,raw:0,sec:0,done:false,score:0,char:'sua'},oppDone:false,oppGone:false,out:null}};
+ pvpOpp(o.presence);
+ addChat({sys:1,text:`${opp.nick}님과 1:1 대전 시작!`});
+ if(location.hash!=='#battle')location.hash='#battle';else{const B=$('#bt');if(B)play()}
+ game.pvp.to=setTimeout(()=>{if(game&&game.pvp&&game.pvp.id===id&&!game.pvp.oppDone){game.pvp.oppGone=true;pvpJudge();pvpRefresh()}},(LIMIT+45)*1000);
+}
+function pvpOpp(pr){
+ if(!game||!game.pvp||!pr)return;const P=game.pvp,o=P.o;
+ o.i=num(pr.i,0,10)|0;o.nc=num(pr.nc,0,10)|0;o.raw=num(pr.raw,0,40)|0;o.sec=num(pr.sec,0,LIMIT);o.char=CH[pr.char]?pr.char:'sua';
+ if(pr.done&&!P.oppDone){P.oppDone=true;o.done=true;o.score=num(pr.score,0,4600)|0}
+ if(pr.nick)P.opp.nick=cleanNick(pr.nick);
+ pvpJudge();pvpRefresh();
+}
+function pvpSend(){
+ if(!game||!game.pvp)return;const P=game.pvp;
+ let raw=0,nc=0;game.qs.forEach((q,k)=>{if(game.ans[k]&&game.ans[k].ok){raw+=q.p;nc++}});
+ const st={i:game.ans.length,nc,raw,sec:Math.round(Math.min(LIMIT,(Date.now()-game.t0)/1000)),done:!!game.done};
+ if(game.done){st.score=game.score;st.sec=Math.round(game.sec)}
+ try{P.r.presence(st).catch(()=>{})}catch(e){}
+}
+function pvpJudge(){
+ const g=game;if(!g||!g.pvp||!g.done||g.pvp.out)return;const P=g.pvp,o=P.o;
+ let out=null;
+ if(P.forfeit)out='lose';
+ else if(P.oppDone){out=g.score>o.score?'win':g.score<o.score?'lose':(g.sec<o.sec-0.5?'win':g.sec>o.sec+0.5?'lose':'draw')}
+ else if(P.oppGone)out='win';
+ if(!out)return;
+ P.out=out;clearTimeout(P.to);
+ if(out==='win'){me.wins++;me.points+=50}else if(out==='lose')me.losses++;else{me.draws++;me.points+=20}
+ save();
+ const msg=out==='win'?`${me.nick}님이 ${P.opp.nick}님을 이겼어요! (WIN)`:out==='lose'?`${P.opp.nick}님이 ${me.nick}님을 이겼어요!`:`${me.nick}님과 ${P.opp.nick}님이 비겼어요`;
+ if(room&&out!=='lose'){try{room.emit('chat',{sys:1,nick:me.nick,text:msg,t:Date.now()}).catch(()=>{})}catch(e){}}
+ addChat({sys:1,text:out==='win'?'WIN! 승리 보너스 +50P':out==='lose'?'LOSE… 다음엔 이길 수 있어요!':'DRAW · 무승부 보너스 +20P'});
+ setTimeout(()=>{if(game&&game.pvp===P)pvpLeave(true)},4000);
+}
+function vsBar(){
+ const g=game,P=g.pvp,o=P.o,myI=g.ans.length,myNc=g.ans.filter(a=>a.ok).length;
+ return `<div class="side"><div class="nm">나 · ${esc(me.nick)}</div><div class="small">${myI}/10 · 정답 ${myNc}</div><div class="bar"><i style="width:${myI*10}%"></i></div></div><div class="x">VS</div>
+ <div class="side r"><div class="nm">${esc(P.opp.nick)}</div><div class="small">${P.oppGone&&!P.oppDone?'나감':o.done?'완료':o.i+'/10'} · 정답 ${o.nc}</div><div class="bar"><i style="width:${o.i*10}%"></i></div></div>`;
+}
+function pvpResHtml(){
+ const g=game,P=g.pvp,o=P.o;
+ if(!P.out)return `<div class="hand" style="text-align:center">상대가 푸는 중… (${o.i}/10, 정답 ${o.nc})</div><div class="vs" style="background:#0003">${vsBar()}</div><p class="small" style="text-align:center;margin:0">상대가 끝나면 바로 결과가 나와요</p>`;
+ const lab={win:'WIN',lose:'LOSE',draw:'DRAW'}[P.out];
+ const reason=P.forfeit?'기권했어요':P.oppGone&&!P.oppDone?`${esc(P.opp.nick)}님이 대전을 떠났어요`:g.score===o.score?'점수가 같아 걸린 시간으로 판정':'';
+ return `<div class="wl ${P.out}" role="status">${lab}</div>
+ <div class="row" style="justify-content:center;gap:18px;margin-top:10px;align-items:center"><div style="width:90px" class="${P.out==='win'?'happy':''}">${(CH[me.char]||CH.sua).d(P.out==='lose'?'sad':'happy')}</div>
+ <div style="text-align:center"><div class="small">나</div><b style="font-size:26px;color:var(--yel)">${g.score.toLocaleString()}</b><div class="small">${g.nc}/10 · ${fmt(g.sec)}</div></div>
+ <div class="x" style="font-family:'Black Han Sans';font-size:24px">VS</div>
+ <div style="text-align:center"><div class="small">${esc(P.opp.nick)}</div><b style="font-size:26px">${P.oppDone?o.score.toLocaleString():'-'}</b><div class="small">${P.oppDone?o.nc+'/10 · '+fmt(o.sec):'미완료'}</div></div>
+ <div style="width:90px" class="${P.out==='lose'?'happy':''}">${(CH[o.char]||CH.sua).d(P.out==='win'?'sad':P.out==='lose'?'happy':'idle')}</div></div>
+ ${reason?`<p class="small" style="text-align:center;margin:8px 0 0">${reason}</p>`:''}
+ <p class="small" style="text-align:center;margin:6px 0 0">${P.out==='win'?'승리 보너스 +50P · ':P.out==='draw'?'무승부 보너스 +20P · ':''}전적 ${me.wins}승 ${me.losses}패 ${me.draws}무</p>
+ <div class="row" style="justify-content:center;margin-top:12px"><button class="btn pink" id="rematch">다시 대전 찾기</button></div>`;
+}
+function pvpRefresh(){
+ if(!game||!game.pvp)return;
+ const v=$('#vsbar');if(v&&!game.done)v.innerHTML=vsBar();
+ const r=$('#pvpres');if(r&&game.done){r.innerHTML=pvpResHtml();const b=$('#rematch');if(b)b.onclick=()=>{pvpLeave();game=null;mmStart()}}
+}
+function pvpLeave(keep){
+ const P=game&&game.pvp;if(!P)return;clearTimeout(P.to);
+ if(!P.left){P.left=true;try{P.r.leave()}catch(e){}}
+ if(mm&&mm.id===P.id)mm=null;
+}
+function pvpForfeit(){
+ const P=game&&game.pvp;if(!P)return;
+ if(!game.done&&!P.out){P.forfeit=true;P.out='lose';me.losses++;save();try{P.r.presence({done:true,score:0,nc:0,raw:0,sec:LIMIT}).catch(()=>{})}catch(e){}}
+ pvpLeave();
 }
 
 /* ───────── 채팅 (지금 접속한 사람끼리, 저장 안 됨) ───────── */
@@ -739,21 +967,25 @@ async function connect(){
  dbTried=true;if((location.hash||'').slice(1)==='board')go();
  if(!db||!uid){rankState='off';if(!location.hash||location.hash==='#home'||location.hash==='#rank')go()}
  else{
-  try{const s=await db.doc('players/'+uid).get();if(s.exists){const d=s.data()||{};me=Object.assign({},blank,me,{nick:String(d.nick||me.nick).slice(0,10),region:d.region||me.region,grade:d.grade||me.grade,char:CH[d.char]?d.char:me.char,tool:TOOLS[d.tool]?d.tool:me.tool,points:Math.max(Number(d.points)||0,0),best:Number(d.best)||0,bestTime:Number(d.bestTime)||0,bestCorrect:Number(d.bestCorrect)||0,games:Number(d.games)||0,correct:Number(d.correct)||0,tried:Number(d.tried)||0,owned:Array.isArray(d.owned)?d.owned.filter(k=>CH[k]||TOOLS[k]):me.owned,solved:d.solved&&typeof d.solved==='object'?d.solved:{}});save()}else if(me.logged)push()}catch(e){}
+  try{const s=await db.doc('players/'+uid).get();if(s.exists){const d=s.data()||{};me=Object.assign({},blank,me,{nick:String(d.nick||me.nick).slice(0,10),region:d.region||me.region,grade:d.grade||me.grade,char:CH[d.char]?d.char:me.char,tool:TOOLS[d.tool]?d.tool:me.tool,points:Math.max(Number(d.points)||0,0),best:Number(d.best)||0,bestTime:Number(d.bestTime)||0,bestCorrect:Number(d.bestCorrect)||0,games:Number(d.games)||0,correct:Number(d.correct)||0,tried:Number(d.tried)||0,owned:Array.isArray(d.owned)?d.owned.filter(k=>CH[k]||TOOLS[k]):me.owned,solved:d.solved&&typeof d.solved==='object'?d.solved:{},wins:Number(d.wins)||0,losses:Number(d.losses)||0,draws:Number(d.draws)||0,aiLv:Math.min(10,Math.max(1,Number(d.aiLv)||me.aiLv||3))});save()}else if(me.logged)push()}catch(e){}
   const slow=setTimeout(()=>{if(rankState==='loading'){rankState='slow';refresh()}},10000);
   db.collection('players').orderBy('best','desc').limit(300).onSnapshot(snap=>{
    if(!snap.metadata.fromCache)clearTimeout(slow);
    rankRows=snap.docs.map(d=>Object.assign({id:d.id},d.data())).filter(r=>Number(r.best)>0&&r.nick).sort((a,b)=>(b.best-a.best)||(a.bestTime-b.bestTime));
    rankState='ok';refresh();
   },()=>{clearTimeout(slow);rankState='slow';refresh()});
+  aiListen();
  }
  chip();
+ try{sampler=await claude.use('sample')}catch(e){sampler=null}
+ if((location.hash||'').slice(1)==='study')go();
  try{room=await claude.use('room')}catch(e){room=null}
  if(room){
   try{room.on('chat',(a)=>{const m=a&&a.text!==undefined?a:(a&&a.data)||{};if(typeof m.text!=='string')return;addChat({nick:String(m.nick||'익명').slice(0,10),text:m.text.slice(0,200),sys:!!m.sys})})}catch(e){}
-  try{room.onPeers(ps=>{peers=Array.isArray(ps)?ps.length:Object.keys(ps||{}).length;const p=$('#peers');if(p)p.textContent=`접속 ${Math.max(1,peers)}명`})}catch(e){}
+  try{room.onPeers(ch=>{const ps=ch&&Array.isArray(ch.peers)?ch.peers:Array.isArray(ch)?ch:[];lobbyPeers=ps;peers=ps.filter(p=>p.kind!=='agent').length;const p=$('#peers');if(p)p.textContent=`접속 ${Math.max(1,peers)}명`;mmTick();const w=$('#mmw');if(w)w.textContent=mmWaitText()})}catch(e){}
   try{room.presence({nick:me.nick||'손님'})}catch(e){}
   const ci=$('#ci');if(ci)ci.placeholder='메시지를 입력하세요';renderChat();
+  if((location.hash||'').slice(1)==='battle'&&!game)lobby();
  }
 }
 function refresh(){const h=(location.hash||'#home').slice(1);if(h==='rank'){rank();math(V)}else if(h==='home'||h===''){home();math(V)}}
