@@ -135,6 +135,11 @@ details.ex summary{cursor:pointer;font-weight:700;min-height:32px}
 .toast.show{opacity:1}
 .cs .eyes{transform-origin:60px 72px;animation:blink 4.5s infinite}
 .happy{animation:jump .6s ease 2!important}.sad{animation:shake .5s ease!important}
+.whobar{background:var(--yel);color:#201a05;padding:10px max(5vw,16px);display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;font-weight:700}
+.whobar .sid{font-family:"Black Han Sans";font-size:22px;font-weight:400;letter-spacing:.02em}
+.whobar button{margin-left:auto;background:#201a05;color:var(--yel);border:0;border-radius:10px;padding:8px 14px;min-height:40px;font-weight:900}
+.tabs{display:flex;gap:6px;margin-bottom:6px}.tabs button{flex:1}
+.err{background:color-mix(in srgb,var(--bad) 14%,var(--card));color:inherit;border-radius:12px;padding:10px 14px;font-size:14.5px}
 footer{padding:28px max(5vw,16px);color:var(--mute);font-size:13.5px}
 @keyframes bob{50%{transform:translateY(-8px)}}
 @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
@@ -147,6 +152,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:13.5px}
 @media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr);min-height:0}.stage{min-height:200px}.solve{grid-template-columns:minmax(0,1fr)}.coach{position:static;display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:12px}.coach .c{width:110px}.bub:after{display:none}.tool{justify-content:flex-start}}
 @media(max-width:600px){.nav a{padding:8px 10px;font-size:14px}table{font-size:13px}th,td{padding:8px 6px}.hide-s{display:none}}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
 </head>
@@ -272,18 +278,43 @@ const $=s=>document.querySelector(s);
 const V=$('#view');
 const blank={logged:false,nick:'',region:'서울',grade:'고2',char:'sua',tool:'',points:0,owned:['sua','nyang'],best:0,bestTime:0,bestCorrect:0,games:0,correct:0,tried:0,solved:{}};
 let me=Object.assign({},blank);
-try{const s=JSON.parse(localStorage.getItem('mathbattle')||'null');if(s)me=Object.assign({},blank,s)}catch(e){}
+/* ───────── Supabase 로그인 (학번 + 비밀번호) ─────────
+   Supabase 계정은 이메일 기반이라, 학번을 아래 도메인의 가짜 주소로 바꿔 씁니다. 실제 메일은 보내지 않습니다. */
+const SB_URL='https://nwjmnujggtiowdfgycjz.supabase.co';
+const SB_KEY='sb_publishable_gtXmHwcVyrGzMahgHbcBEQ_YzWHUFRG';
+const MAIL_DOMAIN='student.mathdaeguk.kr';
+let sb=null,sid='',authReady=false;
+try{if(window.supabase&&supabase.createClient)sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}})}catch(e){sb=null}
+const sidMail=n=>n+'@'+MAIL_DOMAIN;
+const lsKey=()=>sid?'mathbattle:'+sid:'mathbattle';
+function loadLocal(){try{const s=JSON.parse(localStorage.getItem(lsKey())||'null');return s?Object.assign({},blank,s):Object.assign({},blank)}catch(e){return Object.assign({},blank)}}
+function applySession(session){
+ const u=session&&session.user;
+ if(u){const md=u.user_metadata||{};const n=String(md.sid||(u.email||'').split('@')[0]||'');if(n!==sid||!me.logged){sid=n;me=loadLocal();me.nick=String(md.nick||me.nick||n).slice(0,10);if(md.region)me.region=md.region;if(md.grade)me.grade=md.grade;if(!me.nick)me.nick=n;me.logged=true;save()}}
+ else{if(me.logged||sid){sid='';me=Object.assign({},blank)}}
+ const first=!authReady;authReady=true;chip();const h=(location.hash||'#home').slice(1);if(first&&u&&h==='login'&&afterLogin!=='login'){location.hash='#'+afterLogin;return}if(['home','','login','rank','shop'].includes(h)){go()}
+}
+function authErr(e){const m=String((e&&e.message)||e||'');
+ if(/already registered|already exists/i.test(m))return '이미 가입된 학번이에요. 로그인 탭에서 로그인해 주세요.';
+ if(/Invalid login credentials/i.test(m))return '학번 또는 비밀번호가 맞지 않아요.';
+ if(/Email not confirmed/i.test(m))return 'Supabase에서 이메일 확인(Confirm email)이 켜져 있어서 로그인할 수 없어요. 관리자가 설정에서 꺼야 합니다.';
+ if(/Signups not allowed|signup.*disabled/i.test(m))return 'Supabase에서 새 가입이 꺼져 있어요. 관리자가 설정에서 켜야 합니다.';
+ if(/at least|weak|password/i.test(m))return '비밀번호가 너무 짧거나 약해요. 6자 이상으로 정해 주세요.';
+ if(/email.*invalid|invalid.*email/i.test(m))return '가입용 주소 형식이 거부됐어요. 관리자에게 알려 주세요: '+m;
+ if(/rate limit|too many/i.test(m))return '시도가 너무 많아요. 잠시 후 다시 해 주세요.';
+ if(/fetch|network|Failed/i.test(m))return '로그인 서버에 연결하지 못했어요. GitHub Pages 주소에서 열었는지, 인터넷이 되는지 확인해 주세요.';
+ return '오류: '+m}
 let db=null,uid=null,room=null,dbRO=false,rankRows=[],rankState='loading',peers=0,chatLog=[],afterLogin='home';
 let writing=false,dirty=false;
 function pub(){return{nick:me.nick,region:me.region,grade:me.grade,char:me.char,tool:me.tool,points:me.points,best:me.best,bestTime:me.bestTime,bestCorrect:me.bestCorrect,games:me.games,correct:me.correct,tried:me.tried,owned:me.owned,solved:me.solved,updated:Date.now()}}
 async function push(){if(!db||!uid||!me.logged||dbRO)return;if(writing){dirty=true;return}writing=true;
  try{await db.doc('players/'+uid).set(pub())}catch(e){if(e&&e.code==='invalid_argument'){dbRO=true;toast('이 계정은 보기 전용이라 랭킹에 저장되지 않아요')}else if(e&&e.code==='unavailable'){setTimeout(()=>{dirty=true},1500)}}
  writing=false;if(dirty){dirty=false;push()}}
-function save(){try{localStorage.setItem('mathbattle',JSON.stringify(me))}catch(e){}push();chip()}
+function save(){try{localStorage.setItem(lsKey(),JSON.stringify(me))}catch(e){}push();chip()}
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
 function math(el){if(window.renderMathInElement){try{renderMathInElement(el,{delimiters:[{left:'$',right:'$',display:false}],throwOnError:false})}catch(e){}}}
 function tex(t){try{return window.katex?katex.renderToString(t,{throwOnError:false}):esc(t)}catch(e){return esc(t)}}
-function chip(){$('#mename').textContent=me.logged?me.nick:'로그인';$('#mept').textContent=me.logged?me.points.toLocaleString()+'P':'';$('#meav').innerHTML=(CH[me.char]||CH.sua).d('idle');$('#mechip').href=me.logged?'#shop':'#login'}
+function chip(){$('#mename').textContent=me.logged?sid+' · '+me.nick:'로그인';$('#mept').textContent=me.logged?me.points.toLocaleString()+'P':'';$('#meav').innerHTML=(CH[me.char]||CH.sua).d('idle');$('#mechip').href=me.logged?'#shop':'#login'}
 const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
 
@@ -302,7 +333,7 @@ const FPOS=[[4,6],[58,4],[70,84],[6,88],[40,92],[82,30],[30,2],[86,58]];
 function home(){
  const top=rankRows.slice(0,5);
  const mine=me.logged?Object.keys(TOOLS).filter(k=>me.owned.includes(k)&&TOOLS[k].kind==='공식'):[];
- V.innerHTML=`<section class="band chalk"><div class="wrap hero">
+ V.innerHTML=`${me.logged?`<div class="whobar"><span>내 학번</span><span class="sid">${esc(sid)}</span><span>${esc(me.nick)}님, 로그인 중이에요</span><button type="button" id="homeLo">로그아웃</button></div>`:''}<section class="band chalk"><div class="wrap hero">
   ${FLY.map((f,i)=>`<span class="fly" style="left:${FPOS[i][0]}%;top:${FPOS[i][1]}%;animation-delay:-${i*1.3}s">$${f}$</span>`).join('')}
   <div class="copy"><div class="hand">오늘의 공식 · 오일러 항등식</div>
    <div class="big-f">$e^{i\\pi}+1=0$</div>
@@ -320,24 +351,68 @@ function home(){
   <div><h2>내 공식 컬렉션</h2>${mine.length?`<div class="grid" style="grid-template-columns:minmax(0,1fr)">${mine.map(k=>`<div class="card"><b>${TOOLS[k].name}</b><div style="font-size:19px;margin-top:6px;overflow-x:auto">${tex(TOOLS[k].tex)}</div></div>`).join('')}</div>`:`<p class="card mute">상점에서 공식 카드를 모아 보세요. 피타고라스 정리부터 미적분학의 기본정리까지.</p>`}</div>
  </div></section>`;
  V.querySelectorAll('.subj').forEach(a=>a.onclick=()=>{studyF.s=a.dataset.s;studyF.p=0});
+ const hl=$('#homeLo');if(hl)hl.onclick=logout;
 }
 
 /* ───────── 로그인 ───────── */
+let lmode='in';
+async function logout(){lmode='in';try{if(sb)await sb.auth.signOut()}catch(e){}applySession(null);toast('로그아웃했어요');location.hash='#home'}
 function login(){
  let pick=me.char||'sua';
- V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">입장권</div><h1>로그인</h1><p>닉네임은 전국 랭킹과 채팅에 표시돼요. 계정은 지금 접속한 Claude 계정과 연결되어 다른 기기에서도 이어집니다.</p></div></section>
- <section class="band"><div class="wrap"><form class="form" id="lf">
-  <label>닉네임 (2~10자)<input id="nick" maxlength="10" required value="${esc(me.nick)}" autocomplete="nickname" placeholder="예: 미적분마스터"></label>
+ if(me.logged){
+  V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">내 정보</div><h1>학번 ${esc(sid)}</h1><p>로그인되어 있어요. 닉네임과 지역, 학년을 바꿀 수 있어요.</p></div></section>
+  <section class="band"><div class="wrap"><form class="form" id="pf">
+   <label>닉네임 (2~10자)<input id="nick" maxlength="10" required value="${esc(me.nick)}"></label>
+   <div class="row" style="gap:14px"><label style="flex:1">지역<select id="reg">${REG.map(r=>`<option${r===me.region?' selected':''}>${r}</option>`).join('')}</select></label>
+   <label style="flex:1">학년<select id="gr">${GR.map(r=>`<option${r===me.grade?' selected':''}>${r}</option>`).join('')}</select></label></div>
+   <div class="row"><button class="btn" type="submit">저장</button><button class="btn ghost" type="button" id="lo">로그아웃</button></div>
+  </form></div></section>`;
+  $('#pf').onsubmit=async e=>{e.preventDefault();const n=$('#nick').value.trim().replace(/\s+/g,' ');if(n.length<2){toast('닉네임은 2자 이상이에요');return}
+   Object.assign(me,{nick:n,region:$('#reg').value,grade:$('#gr').value});save();
+   try{if(sb)await sb.auth.updateUser({data:{nick:n,region:me.region,grade:me.grade}})}catch(e){}toast('저장했어요')};
+  $('#lo').onclick=logout;return;
+ }
+ const up=lmode==='up';
+ V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">입장권</div><h1>${up?'회원가입':'로그인'}</h1><p>학번과 비밀번호로 ${up?'가입해요. 닉네임은 랭킹과 채팅에 보여요.':'로그인해요. 처음이라면 회원가입 탭을 눌러 주세요.'}</p></div></section>
+ <section class="band"><div class="wrap"><form class="form" id="lf" novalidate>
+  <div class="tabs"><button type="button" class="chip${up?'':' on'}" data-m="in">로그인</button><button type="button" class="chip${up?' on':''}" data-m="up">회원가입</button></div>
+  ${sb?'':'<p class="err">로그인 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</p>'}
+  <label>학번 (숫자 4~12자리)<input id="sid" inputmode="numeric" autocomplete="username" maxlength="12" required placeholder="예: 20251234"></label>
+  <label>비밀번호 (6자 이상)<input id="pw" type="password" autocomplete="${up?'new-password':'current-password'}" required minlength="6"></label>
+  ${up?`<label>비밀번호 확인<input id="pw2" type="password" autocomplete="new-password" required minlength="6"></label>
+  <label>닉네임 (2~10자)<input id="nick" maxlength="10" required autocomplete="nickname" placeholder="예: 미적분마스터"></label>
   <div class="row" style="gap:14px"><label style="flex:1">지역<select id="reg">${REG.map(r=>`<option${r===me.region?' selected':''}>${r}</option>`).join('')}</select></label>
   <label style="flex:1">학년<select id="gr">${GR.map(r=>`<option${r===me.grade?' selected':''}>${r}</option>`).join('')}</select></label></div>
-  <div><b>함께할 캐릭터</b><div class="pick" id="pk" style="margin-top:8px">${['sua','nyang'].map(k=>`<button type="button" data-k="${k}" class="${k===pick?'on':''}">${CH[k].d('idle')}${CH[k].name}</button>`).join('')}</div><p class="mute small">다른 캐릭터는 상점에서 포인트로 열 수 있어요.</p></div>
-  <p class="note" id="lnote">${db?'계정 연결됨 · 랭킹에 기록이 저장됩니다.':'랭킹 서버에 연결 중이에요. 연결되지 않으면 이 기기에만 저장됩니다.'}</p>
-  <div class="row"><button class="btn pink" type="submit">입장하기</button>${me.logged?'<button class="btn ghost" type="button" id="lo">로그아웃</button>':''}</div>
+  <div><b>함께할 캐릭터</b><div class="pick" id="pk" style="margin-top:8px">${['sua','nyang'].map(k=>`<button type="button" data-k="${k}" class="${k===pick?'on':''}">${CH[k].d('idle')}${CH[k].name}</button>`).join('')}</div></div>`:''}
+  <p class="err" id="lerr" hidden></p>
+  <div class="row"><button class="btn pink" type="submit" id="lsub">${up?'가입하고 시작':'로그인'}</button></div>
+  <p class="mute small">비밀번호를 잊으면 스스로 찾을 수 없어요. 꼭 기억해 두세요.</p>
  </form></div></section>`;
+ V.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{lmode=b.dataset.m;login()});
  V.querySelectorAll('#pk button').forEach(b=>b.onclick=()=>{pick=b.dataset.k;V.querySelectorAll('#pk button').forEach(x=>x.classList.toggle('on',x===b))});
- $('#lf').onsubmit=e=>{e.preventDefault();const n=$('#nick').value.trim().replace(/\s+/g,' ');if(n.length<2){toast('닉네임은 2자 이상이에요');return}
-  Object.assign(me,{nick:n,region:$('#reg').value,grade:$('#gr').value,char:me.owned.includes(pick)?pick:'sua',logged:true});save();toast(n+'님, 환영해요!');location.hash='#'+(afterLogin==='login'?'home':afterLogin)};
- const lo=$('#lo');if(lo)lo.onclick=()=>{me.logged=false;save();toast('로그아웃했어요');location.hash='#home'};
+ const showErr=t=>{const el=$('#lerr');el.textContent=t;el.hidden=!t};
+ $('#lf').onsubmit=async e=>{e.preventDefault();showErr('');
+  const n=$('#sid').value.trim(),pw=$('#pw').value;
+  if(!/^[0-9]{4,12}$/.test(n))return showErr('학번은 숫자 4~12자리로 입력해 주세요.');
+  if(pw.length<6)return showErr('비밀번호는 6자 이상이에요.');
+  if(!sb)return showErr('로그인 기능을 불러오지 못했어요. 새로고침해 주세요.');
+  let nick='',region=me.region,grade=me.grade;
+  if(up){if(pw!==$('#pw2').value)return showErr('비밀번호 확인이 일치하지 않아요.');nick=$('#nick').value.trim().replace(/\s+/g,' ');if(nick.length<2)return showErr('닉네임은 2자 이상이에요.');region=$('#reg').value;grade=$('#gr').value}
+  const btn=$('#lsub');btn.disabled=true;btn.textContent='잠시만요…';
+  try{
+   if(up){
+    const {data,error}=await sb.auth.signUp({email:sidMail(n),password:pw,options:{data:{sid:n,nick,region,grade}}});
+    if(error)throw error;
+    if(!data.session){showErr('가입은 됐지만 바로 로그인되지 않았어요. Supabase에서 이메일 확인(Confirm email)이 켜져 있는 것 같아요. 관리자가 꺼야 합니다.');return}
+    sid=n;me=loadLocal();me.char=pick;save();applySession(data.session);toast(nick+'님, 가입을 환영해요!');
+   }else{
+    const {data,error}=await sb.auth.signInWithPassword({email:sidMail(n),password:pw});
+    if(error)throw error;applySession(data.session);toast(me.nick+'님, 어서 와요!');
+   }
+   location.hash='#'+(afterLogin==='login'?'home':afterLogin);
+  }catch(err){showErr(authErr(err))}
+  finally{const b2=$('#lsub');if(b2){b2.disabled=false;b2.textContent=up?'가입하고 시작':'로그인'}}
+ };
 }
 
 /* ───────── 과목별 풀이 ───────── */
@@ -491,7 +566,7 @@ async function connect(){
  try{db=await claude.use('db')}catch(e){db=null}
  if(!db||!uid){rankState='off';if(!location.hash||location.hash==='#home'||location.hash==='#rank')go()}
  else{
-  try{const s=await db.doc('players/'+uid).get();if(s.exists){const d=s.data()||{};me=Object.assign({},blank,me,{nick:String(d.nick||me.nick).slice(0,10),region:d.region||me.region,grade:d.grade||me.grade,char:CH[d.char]?d.char:me.char,tool:TOOLS[d.tool]?d.tool:me.tool,points:Math.max(Number(d.points)||0,0),best:Number(d.best)||0,bestTime:Number(d.bestTime)||0,bestCorrect:Number(d.bestCorrect)||0,games:Number(d.games)||0,correct:Number(d.correct)||0,tried:Number(d.tried)||0,owned:Array.isArray(d.owned)?d.owned.filter(k=>CH[k]||TOOLS[k]):me.owned,solved:d.solved&&typeof d.solved==='object'?d.solved:{},logged:true});save()}else if(me.logged)push()}catch(e){}
+  try{const s=await db.doc('players/'+uid).get();if(s.exists){const d=s.data()||{};me=Object.assign({},blank,me,{nick:String(d.nick||me.nick).slice(0,10),region:d.region||me.region,grade:d.grade||me.grade,char:CH[d.char]?d.char:me.char,tool:TOOLS[d.tool]?d.tool:me.tool,points:Math.max(Number(d.points)||0,0),best:Number(d.best)||0,bestTime:Number(d.bestTime)||0,bestCorrect:Number(d.bestCorrect)||0,games:Number(d.games)||0,correct:Number(d.correct)||0,tried:Number(d.tried)||0,owned:Array.isArray(d.owned)?d.owned.filter(k=>CH[k]||TOOLS[k]):me.owned,solved:d.solved&&typeof d.solved==='object'?d.solved:{}});save()}else if(me.logged)push()}catch(e){}
   const slow=setTimeout(()=>{if(rankState==='loading'){rankState='slow';refresh()}},10000);
   db.collection('players').orderBy('best','desc').limit(300).onSnapshot(snap=>{
    if(!snap.metadata.fromCache)clearTimeout(slow);
@@ -511,6 +586,7 @@ async function connect(){
 function refresh(){const h=(location.hash||'#home').slice(1);if(h==='rank'){rank();math(V)}else if(h==='home'||h===''){home();math(V)}}
 
 chip();go();
+if(sb){sb.auth.getSession().then(({data})=>applySession(data&&data.session)).catch(()=>applySession(null));sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_OUT'||ev==='SIGNED_IN'||ev==='TOKEN_REFRESHED'||ev==='USER_UPDATED')setTimeout(()=>applySession(session),0)})}
 addEventListener('load',()=>math(document.body));
 if(window.claude&&claude.use)connect();else{rankState='off';refresh()}
 }
