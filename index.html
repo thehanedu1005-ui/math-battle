@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수학 대국</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gaegu:wght@700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* VOICE: 친구와 겨루는 교실 대국 — 신나고 또렷하게
+   IDEA: 칠판 위에서 두는 체스 한 판, 정답 하나가 말 한 칸
+   PICTURE: 분필 공식이 떠 있는 칠판, 체스판 진행줄과 캐릭터 선생님
+   COLOUR and TYPE: 칠판 녹색 #1d3b33, 분필 흰색, 분필 노랑 #ffd84d, 리본 분홍 #ff5c8a / Black Han Sans + Noto Sans KR, 손글씨 Gaegu
+   LAYOUT: 상단 칠판 밴드 → 작업 화면은 캐릭터 무대 + 문제 카드 2열, 600px 아래 1열 */
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f2,#0e1513);--card:light-dark(#ffffff,#18221f);--ink:light-dark(#18211e,#eef3ef);--mute:light-dark(#5b6763,#9fb0aa);--line:light-dark(#dfe4df,#2a3733);--board:#1d3b33;--board2:#16302a;--chalk:#f3f1e7;--yel:#ffd84d;--pink:#ff5c8a;--ok:#1f9d6b;--bad:#e0413b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;word-break:keep-all;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0 0 .4em;text-wrap:balance}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:21px}
+.mute{color:var(--mute)}.small{font-size:13.5px}
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--board2);color:var(--chalk);display:flex;align-items:center;gap:12px;padding:8px max(5vw,16px);flex-wrap:wrap}
+.logo{font-family:"Black Han Sans";font-size:24px;color:var(--chalk);text-decoration:none;display:flex;align-items:center;gap:8px}
+.logo b{color:var(--yel);font-weight:400}
+.nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.nav a{color:var(--chalk);text-decoration:none;padding:9px 13px;border-radius:10px;font-weight:700;font-size:15px;min-height:44px;display:flex;align-items:center}
+.nav a:hover{background:#ffffff14}.nav a.on{background:var(--yel);color:#1d1a0e}
+.me{display:flex;align-items:center;gap:8px;background:#ffffff14;border-radius:999px;padding:4px 14px 4px 4px;color:var(--chalk);text-decoration:none;font-weight:700;font-size:14px;min-height:44px}
+.me .av{width:36px;height:36px;border-radius:50%;background:var(--board);overflow:hidden}
+.pt{color:var(--yel);white-space:nowrap}
+/* chalkboard */
+.chalk{background:var(--board);color:var(--chalk);background-image:radial-gradient(circle at 20% 10%,#ffffff12,transparent 40%),radial-gradient(circle at 90% 80%,#00000030,transparent 50%)}
+.hero{position:relative;overflow:hidden;min-height:min(78vh,620px);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:center}
+.fly{position:absolute;color:#f3f1e7;opacity:.5;font-size:clamp(14px,1.6vw,20px);white-space:nowrap;pointer-events:none;animation:drift 9s ease-in-out infinite alternate}
+.big-f{font-size:clamp(40px,8vw,92px);line-height:1.1;margin:8px 0 6px;color:#fff;text-shadow:0 0 18px #ffffff40}
+.hand{font-family:Gaegu,cursive;font-size:22px;color:var(--yel)}
+.hero .copy{position:relative;z-index:2}
+.hero p{max-width:46ch;font-size:17px;opacity:.92}
+.stage{position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:center;gap:4px;min-height:280px}
+.stage .c{width:clamp(96px,14vw,150px);animation:bob 3s ease-in-out infinite}
+.stage .c:nth-child(2){animation-delay:-1s;width:clamp(120px,18vw,190px)}.stage .c:nth-child(3){animation-delay:-2s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:12px 22px;min-height:48px;font-weight:900;font-size:16px;text-decoration:none;background:var(--yel);color:#201a05;box-shadow:0 4px 0 #b8961d}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b8961d}
+.btn.pink{background:var(--pink);color:#fff;box-shadow:0 4px 0 #b83a60}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.subj{display:block;text-decoration:none;color:inherit;border-radius:18px;padding:18px;background:var(--card);border:1px solid var(--line);position:relative;overflow:hidden;min-height:150px}
+.subj:hover{border-color:var(--board)}
+.subj .k{font-family:"Black Han Sans";font-size:22px}
+.subj .sym{position:absolute;right:12px;bottom:4px;font-size:44px;opacity:.16}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700}
+.chip.on{background:var(--board);color:var(--chalk);border-color:var(--board)}
+.tag{display:inline-block;border-radius:8px;padding:2px 9px;font-weight:900;font-size:13px;white-space:nowrap}
+.p2{background:#d9f3e6;color:#0c5a3a}.p3{background:#fff1bf;color:#6b5200}.p4{background:#ffd9e3;color:#8d1838}
+/* solve */
+.solve{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;align-items:start}
+.coach{position:sticky;top:78px;border-radius:20px;padding:18px;text-align:center}
+.coach .c{width:170px;margin:0 auto;display:block}
+.bub{background:#fff;color:#1b211f;border-radius:16px;padding:10px 14px;font-weight:700;position:relative;margin-bottom:10px;min-height:48px}
+.bub:after{content:"";position:absolute;bottom:-10px;left:50%;margin-left:-10px;border:10px solid transparent;border-bottom:0;border-top-color:#fff}
+.tool{display:flex;justify-content:center;gap:6px;margin-top:8px}.tool svg{width:42px;height:42px}
+.qcard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,30px)}
+.qtext{font-size:18px;line-height:1.85;margin:12px 0 18px}
+.ch{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:52px;font-size:17px}
+.opt:hover:not([disabled]){border-color:var(--board)}
+.opt .n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--board);color:var(--chalk);font-weight:900;font-size:14px}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+.opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}
+.sol{margin-top:18px;border-radius:16px;padding:18px 20px;background:var(--board);color:var(--chalk)}
+.sol h3{color:var(--yel)}
+.sol ol{margin:0;padding-left:1.3em}.sol li{margin:6px 0;line-height:1.8}
+.res{font-family:"Black Han Sans";font-size:24px}
+.res.ok{color:var(--ok)}.res.no{color:var(--bad)}
+/* chess progress */
+.cb{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));border-radius:12px;overflow:hidden;border:3px solid #0d221d}
+.cb div{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(18px,3.4vw,34px);position:relative;color:#1b1b1b}
+.cb div:nth-child(odd){background:#eadfc4}.cb div:nth-child(even){background:#7a9b78}
+.cb .ok:after,.cb .no:after{content:"";position:absolute;inset:18%;border-radius:50%;opacity:.75}
+.cb .ok:after{background:var(--yel)}.cb .no:after{background:var(--bad)}
+.cb .pc{position:relative;z-index:2;animation:hop .5s ease}
+.hud{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.hud .card{padding:10px 16px;flex:1 1 120px}
+.hud b{display:block;font-family:"Black Han Sans";font-size:28px;font-weight:400;white-space:nowrap}
+/* battle + chat */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:20px;align-items:start}
+.chat{display:flex;flex-direction:column;height:520px;border-radius:20px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.chat header{background:var(--board);color:var(--chalk);padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+.msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:88%;padding:8px 12px;border-radius:14px;background:var(--bg);overflow-wrap:anywhere}
+.msg .who{font-size:13px;font-weight:900;color:var(--mute)}
+.msg.mine{align-self:flex-end;background:color-mix(in srgb,var(--yel) 40%,var(--card))}
+.msg.sys{align-self:center;background:transparent;color:var(--mute);font-size:13.5px;text-align:center}
+.chat form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.chat input{flex:1;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;background:var(--bg)}
+/* table */
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
+th{background:var(--board);color:var(--chalk);font-weight:700;font-size:14px}
+td.r,th.r{text-align:right;white-space:nowrap}
+tr.mine td{background:color-mix(in srgb,var(--yel) 28%,var(--card))}
+.mini{width:34px;height:34px;border-radius:50%;background:var(--board);overflow:hidden;display:inline-block;vertical-align:middle;margin-right:8px}
+.medal{font-family:"Black Han Sans";font-size:20px}
+/* forms */
+.form{max-width:560px;display:grid;gap:14px}
+.form label{font-weight:700;display:grid;gap:6px}
+.form input,.form select{border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;background:var(--card);min-height:48px}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.pick button{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px;font-weight:700}
+.pick button.on{border-color:var(--pink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pink) 30%,transparent)}
+.pick svg{width:80px;height:92px;display:block;margin:0 auto}
+/* shop */
+.item{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.item .pic{height:120px;display:grid;place-items:center;background:var(--board);border-radius:12px;color:var(--chalk);font-size:18px;overflow:hidden;padding:6px}
+.item .pic svg{height:110px;width:110px}
+.qlist{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}
+.qi{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-height:88px;display:grid;gap:6px}
+.qi:hover{border-color:var(--board)}
+.qi .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+.done{color:var(--ok);font-weight:900;font-size:13px}
+details.ex{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+details.ex summary{cursor:pointer;font-weight:700;min-height:32px}
+.note{background:color-mix(in srgb,var(--yel) 22%,var(--card));border-radius:12px;padding:10px 14px;font-size:14.5px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:700;z-index:50;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+.cs .eyes{transform-origin:60px 72px;animation:blink 4.5s infinite}
+.happy{animation:jump .6s ease 2!important}.sad{animation:shake .5s ease!important}
+footer{padding:28px max(5vw,16px);color:var(--mute);font-size:13.5px}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes jump{40%{transform:translateY(-22px) rotate(-4deg)}}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes hop{0%{transform:translateY(-30px) scale(.8);opacity:.2}}
+@keyframes drift{to{transform:translate(14px,-12px) rotate(2deg)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}.chat{height:420px}}
+@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr);min-height:0}.stage{min-height:200px}.solve{grid-template-columns:minmax(0,1fr)}.coach{position:static;display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:12px}.coach .c{width:110px}.bub:after{display:none}.tool{justify-content:flex-start}}
+@media(max-width:600px){.nav a{padding:8px 10px;font-size:14px}table{font-size:13px}th,td{padding:8px 6px}.hide-s{display:none}}
+</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+</head>
+<body>
+<div class="top">
+  <a class="logo" href="#home">♞ 수학 <b>대국</b></a>
+  <nav class="nav" id="nav">
+    <a href="#home" data-v="home">홈</a><a href="#study" data-v="study">문제 풀이</a><a href="#battle" data-v="battle">경쟁전</a><a href="#rank" data-v="rank">전국 랭킹</a><a href="#shop" data-v="shop">상점</a>
+  </nav>
+  <a class="me" id="mechip" href="#login"><span class="av" id="meav"></span><span id="mename">로그인</span><span class="pt" id="mept"></span></a>
+</div>
+<main id="view"><div class="band chalk"><h1>수학 대국</h1><p>불러오는 중…</p></div></main>
+<footer>수학 대국 · 문제는 수능 출제 범위와 형식을 따라 새로 만든 연습 문제입니다(기출 원문 아님). 캐릭터는 모두 이 사이트 전용 그림입니다.</footer>
+<div class="toast" id="toast"></div>
+<script>
+{
+/* ───────── 문제 데이터: 과목 ## 배점 ## 정답번호 ## 문제 ## 보기 ;; … ## 해설 단계 >> … ───────── */
+const RAW = String.raw`
+c1 ## 2 ## 1 ## 두 다항식 $A=x^2+2x-1$, $B=x^2-x+3$ 에 대하여 $A-B$ 는? ## $3x-4$ ;; $3x+4$ ;; $x-4$ ;; $2x^2+x+2$ ;; $3x-2$ ## 다항식의 뺄셈은 빼는 식의 모든 항의 부호를 바꾸어 더하는 것과 같습니다. >> $A-B=(x^2+2x-1)-(x^2-x+3)=x^2+2x-1-x^2+x-3$ >> 동류항끼리 모으면 $x^2$ 항: $x^2-x^2=0$, $x$ 항: $2x+x=3x$, 상수항: $-1-3=-4$ >> 따라서 $A-B=3x-4$ 이고 정답은 ① 입니다.
+c1 ## 2 ## 2 ## 다항식 $(x+2)(x-3)$ 을 전개한 식에서 $x$ 의 계수는? ## $-6$ ;; $-1$ ;; $1$ ;; $5$ ;; $6$ ## 곱셈 공식 $(x+a)(x+b)=x^2+(a+b)x+ab$ 를 이용합니다. >> $a=2$, $b=-3$ 이므로 $x$ 의 계수는 $a+b=2+(-3)=-1$ >> 실제로 전개하면 $(x+2)(x-3)=x^2-3x+2x-6=x^2-x-6$ >> 따라서 $x$ 의 계수는 $-1$, 정답은 ② 입니다. (상수항 $-6$ 과 헷갈리지 않도록 주의!)
+c1 ## 2 ## 3 ## $(2+i)(1-i)=a+bi$ 일 때, 실수 $a,\ b$ 에 대하여 $a+b$ 의 값은? (단, $i=\sqrt{-1}$) ## $0$ ;; $1$ ;; $2$ ;; $3$ ;; $4$ ## 복소수의 곱셈은 다항식처럼 전개한 뒤 $i^2=-1$ 을 대입합니다. >> $(2+i)(1-i)=2-2i+i-i^2=2-i-i^2$ >> $i^2=-1$ 이므로 $2-i-(-1)=3-i$ >> 복소수가 서로 같을 조건에서 $a=3,\ b=-1$ >> $a+b=3+(-1)=2$, 정답은 ③ 입니다.
+c1 ## 2 ## 3 ## 두 행렬 $A=\begin{pmatrix}1&2\\3&4\end{pmatrix}$, $B=\begin{pmatrix}2&0\\1&1\end{pmatrix}$ 에 대하여 행렬 $A+B$ 의 모든 성분의 합은? ## $10$ ;; $12$ ;; $14$ ;; $16$ ;; $18$ ## 행렬의 덧셈은 같은 위치의 성분끼리 더합니다. >> $A+B=\begin{pmatrix}1+2&2+0\\3+1&4+1\end{pmatrix}=\begin{pmatrix}3&2\\4&5\end{pmatrix}$ >> 모든 성분의 합은 $3+2+4+5=14$ >> (빠른 방법) $A$ 의 성분 합 $10$ 과 $B$ 의 성분 합 $4$ 를 더해도 $14$. 정답은 ③ 입니다.
+c1 ## 3 ## 3 ## 다항식 $x^3-2x^2+ax+3$ 을 $x-1$ 로 나눈 나머지가 $5$ 일 때, 상수 $a$ 의 값은? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## 나머지정리: 다항식 $P(x)$ 를 $x-\alpha$ 로 나눈 나머지는 $P(\alpha)$ 입니다. >> $P(x)=x^3-2x^2+ax+3$ 이라 하면 나머지는 $P(1)$ >> $P(1)=1-2+a+3=a+2$ >> $a+2=5$ 에서 $a=3$, 정답은 ③ 입니다.
+c1 ## 3 ## 3 ## 이차방정식 $x^2-4x+k=0$ 이 서로 다른 두 실근을 갖도록 하는 자연수 $k$ 의 개수는? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## 서로 다른 두 실근 조건은 판별식 $D>0$ 입니다. >> $x$ 의 계수가 짝수이므로 $\dfrac{D}{4}=(-2)^2-1\cdot k=4-k$ 를 쓰면 편합니다. >> $4-k>0$ 에서 $k<4$ >> 자연수 $k$ 는 $1,2,3$ 의 $3$ 개, 정답은 ③ 입니다.
+c1 ## 3 ## 2 ## 부등식 $x^2-5x+6\le 0$ 을 만족시키는 정수 $x$ 의 개수는? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## 좌변을 인수분해합니다: $x^2-5x+6=(x-2)(x-3)$ >> $(x-2)(x-3)\le0$ 은 두 근 사이(양 끝 포함)에서 성립하므로 $2\le x\le 3$ >> 정수 $x$ 는 $2,\ 3$ 의 $2$ 개 >> 정답은 ② 입니다. (등호가 있으므로 끝점도 포함된다는 것이 핵심!)
+c1 ## 3 ## 3 ## 남학생 $3$ 명과 여학생 $2$ 명이 일렬로 설 때, 여학생 $2$ 명이 서로 이웃하는 경우의 수는? ## $24$ ;; $36$ ;; $48$ ;; $60$ ;; $72$ ## 이웃하는 사람들은 한 묶음으로 생각합니다. >> 여학생 $2$ 명을 한 묶음으로 보면 남학생 $3$ 명 + 묶음 $1$ 개 = $4$ 개를 일렬로 세우는 경우: $4!=24$ >> 묶음 안에서 여학생 $2$ 명이 자리를 바꾸는 경우: $2!=2$ >> 곱의 법칙에 의해 $24\times2=48$, 정답은 ③ 입니다.
+c1 ## 4 ## 3 ## 이차방정식 $x^2-3x+1=0$ 의 두 근을 $\alpha,\ \beta$ 라 할 때, $\alpha^3+\beta^3$ 의 값은? ## $12$ ;; $15$ ;; $18$ ;; $21$ ;; $24$ ## 근과 계수의 관계에서 $\alpha+\beta=3$, $\alpha\beta=1$ >> 곱셈 공식의 변형: $\alpha^3+\beta^3=(\alpha+\beta)^3-3\alpha\beta(\alpha+\beta)$ >> 대입하면 $3^3-3\cdot1\cdot3=27-9=18$ >> 근을 직접 구하지 않고 대칭식으로 바꾸는 것이 핵심입니다. 정답은 ③ 입니다.
+c1 ## 4 ## 4 ## 다항식 $P(x)$ 를 $(x-1)(x-2)$ 로 나눈 나머지는 $2x+1$ 이고, $x-3$ 으로 나눈 나머지는 $10$ 이다. $P(x)$ 를 $(x-1)(x-2)(x-3)$ 으로 나눈 나머지를 $R(x)$ 라 할 때, $R(0)$ 의 값은? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## 삼차식으로 나눈 나머지 $R(x)$ 는 이차 이하입니다. $R(x)$ 를 다시 $(x-1)(x-2)$ 로 나누면 나머지는 $P(x)$ 의 경우와 같은 $2x+1$ 이므로 $R(x)=a(x-1)(x-2)+2x+1$ 로 둘 수 있습니다. >> $P(3)=R(3)$ 이고 나머지정리에서 $P(3)=10$ >> $R(3)=a\cdot2\cdot1+7=2a+7=10$ 에서 $a=\dfrac{3}{2}$ >> $R(0)=\dfrac32\cdot(-1)(-2)+1=3+1=4$, 정답은 ④ 입니다.
+c1 ## 4 ## 3 ## 연립부등식 $\begin{cases}2x-1>3\\ x^2-6x+5<0\end{cases}$ 을 만족시키는 모든 정수 $x$ 의 값의 합은? ## $5$ ;; $6$ ;; $7$ ;; $8$ ;; $9$ ## 첫 번째 부등식: $2x>4$ 이므로 $x>2$ >> 두 번째 부등식: $(x-1)(x-5)<0$ 이므로 $1<x<5$ >> 공통 범위는 $2<x<5$ (등호 없음) >> 정수는 $3,\ 4$ 이고 합은 $7$, 정답은 ③ 입니다.
+c1 ## 4 ## 2 ## 다섯 개의 숫자 $1,2,3,4,5$ 중 서로 다른 세 개를 택해 만든 세 자리 자연수 중에서 $300$ 이상인 짝수의 개수는? ## $12$ ;; $15$ ;; $18$ ;; $21$ ;; $24$ ## 조건이 두 개(백의 자리 $\ge3$, 일의 자리 짝수)이므로 제약이 겹치는 일의 자리부터 경우를 나눕니다. >> 일의 자리가 $2$ 일 때: 백의 자리는 $3,4,5$ 중 하나($3$ 가지), 십의 자리는 남은 $3$ 개 중 하나 → $3\times3=9$ >> 일의 자리가 $4$ 일 때: 백의 자리는 $3,5$ 중 하나($2$ 가지, $4$ 는 이미 사용), 십의 자리는 남은 $3$ 개 → $2\times3=6$ >> 합의 법칙으로 $9+6=15$, 정답은 ② 입니다.
+c2 ## 2 ## 3 ## 좌표평면 위의 두 점 $A(1,2)$, $B(4,6)$ 사이의 거리는? ## $3$ ;; $4$ ;; $5$ ;; $6$ ;; $7$ ## 두 점 사이의 거리 공식: $\overline{AB}=\sqrt{(x_2-x_1)^2+(y_2-y_1)^2}$ >> $x$ 좌표 차 $4-1=3$, $y$ 좌표 차 $6-2=4$ >> $\sqrt{3^2+4^2}=\sqrt{25}=5$ >> 피타고라스 수 $(3,4,5)$ 를 기억하면 빠릅니다. 정답은 ③ 입니다.
+c2 ## 2 ## 2 ## 두 집합 $A=\{1,2,3,4\}$, $B=\{3,4,5\}$ 에 대하여 $n(A\cap B)$ 의 값은? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## $A\cap B$ 는 $A$ 와 $B$ 에 모두 속하는 원소의 집합(교집합)입니다. >> 공통 원소는 $3,\ 4$ 이므로 $A\cap B=\{3,4\}$ >> 원소의 개수 $n(A\cap B)=2$, 정답은 ② 입니다.
+c2 ## 2 ## 4 ## 두 함수 $f(x)=2x+1$, $g(x)=x^2$ 에 대하여 $(g\circ f)(1)$ 의 값은? ## $3$ ;; $4$ ;; $6$ ;; $9$ ;; $10$ ## 합성함수 $(g\circ f)(x)=g(f(x))$ 는 $f$ 를 먼저, $g$ 를 나중에 적용합니다. >> $f(1)=2\cdot1+1=3$ >> $g(3)=3^2=9$ >> 따라서 $(g\circ f)(1)=9$, 정답은 ④ 입니다. ($(f\circ g)(1)=f(1)=3$ 과 순서를 헷갈리지 마세요.)
+c2 ## 2 ## 3 ## 두 점 $A(-1,3)$, $B(5,-1)$ 을 이은 선분 $AB$ 의 중점의 좌표가 $(a,b)$ 일 때, $a+b$ 의 값은? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## 중점의 좌표는 양 끝점 좌표의 평균입니다. >> $a=\dfrac{-1+5}{2}=2$, $b=\dfrac{3+(-1)}{2}=1$ >> $a+b=3$, 정답은 ③ 입니다.
+c2 ## 3 ## 3 ## 직선 $y=2x+1$ 과 평행하고 점 $(1,5)$ 를 지나는 직선의 $y$ 절편은? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## 평행한 두 직선은 기울기가 같으므로 구하는 직선의 기울기는 $2$ >> 점 $(1,5)$ 를 지나고 기울기가 $2$ 인 직선: $y-5=2(x-1)$ >> 정리하면 $y=2x+3$ >> $y$ 절편은 $3$, 정답은 ③ 입니다.
+c2 ## 3 ## 3 ## 원 $x^2+y^2-4x+6y+k=0$ 의 반지름의 길이가 $4$ 일 때, 상수 $k$ 의 값은? ## $-5$ ;; $-4$ ;; $-3$ ;; $-2$ ;; $-1$ ## 완전제곱식으로 바꿔 표준형 $(x-a)^2+(y-b)^2=r^2$ 을 만듭니다. >> $x^2-4x=(x-2)^2-4$, $y^2+6y=(y+3)^2-9$ >> 대입하면 $(x-2)^2+(y+3)^2=13-k$ >> 반지름이 $4$ 이므로 $13-k=16$, $k=-3$. 정답은 ③ 입니다.
+c2 ## 3 ## 3 ## 함수 $f(x)=3x-2$ 의 역함수를 $f^{-1}(x)$ 라 할 때, $f^{-1}(7)$ 의 값은? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## 역함수의 성질: $f^{-1}(7)=a$ 이면 $f(a)=7$ 입니다. 역함수 식을 직접 구하지 않아도 됩니다. >> $3a-2=7$ >> $3a=9$, $a=3$ >> 따라서 $f^{-1}(7)=3$, 정답은 ③ 입니다.
+c2 ## 3 ## 3 ## 전체집합 $U=\{1,2,3,\cdots,10\}$ 의 두 부분집합 $A=\{x\mid x\text{는 짝수}\}$, $B=\{x\mid x\text{는 }3\text{의 배수}\}$ 에 대하여 $n(A\cup B)$ 의 값은? ## $5$ ;; $6$ ;; $7$ ;; $8$ ;; $9$ ## $A=\{2,4,6,8,10\}$ 이므로 $n(A)=5$ >> $B=\{3,6,9\}$ 이므로 $n(B)=3$ >> $A\cap B$ 는 $6$ 의 배수: $\{6\}$, $n(A\cap B)=1$ >> 합집합의 원소 개수: $n(A\cup B)=n(A)+n(B)-n(A\cap B)=5+3-1=7$, 정답은 ③ 입니다.
+c2 ## 4 ## 3 ## 원 $x^2+y^2=10$ 위의 점 $(1,3)$ 에서의 접선의 $x$ 절편은? ## $6$ ;; $8$ ;; $10$ ;; $12$ ;; $14$ ## 원 $x^2+y^2=r^2$ 위의 점 $(x_1,y_1)$ 에서의 접선: $x_1x+y_1y=r^2$ >> 대입하면 접선은 $x+3y=10$ >> $x$ 절편은 $y=0$ 일 때이므로 $x=10$ >> (확인) 반지름 방향 기울기 $3$, 접선 기울기 $-\tfrac13$ 으로 서로 수직이 맞습니다. 정답은 ③ 입니다.
+c2 ## 4 ## 3 ## 점 $(3,4)$ 와 직선 $3x+4y+k=0$ 사이의 거리가 $6$ 일 때, 양수 $k$ 의 값은? ## $1$ ;; $3$ ;; $5$ ;; $7$ ;; $9$ ## 점과 직선 사이의 거리: $d=\dfrac{|ax_1+by_1+c|}{\sqrt{a^2+b^2}}$ >> $d=\dfrac{|9+16+k|}{\sqrt{9+16}}=\dfrac{|25+k|}{5}$ >> $\dfrac{|25+k|}{5}=6$ 에서 $|25+k|=30$, 즉 $k=5$ 또는 $k=-55$ >> $k$ 는 양수이므로 $k=5$, 정답은 ③ 입니다.
+c2 ## 4 ## 3 ## 명제 '$x^2-4x+3\le0$ 이면 $x\ge a$ 이다.' 가 참이 되도록 하는 실수 $a$ 의 최댓값은? ## $-1$ ;; $0$ ;; $1$ ;; $2$ ;; $3$ ## 명제 $p\to q$ 가 참이려면 진리집합 $P\subset Q$ 이어야 합니다. >> $x^2-4x+3=(x-1)(x-3)\le0$ 에서 $P=\{x\mid 1\le x\le3\}$ >> $Q=\{x\mid x\ge a\}$ 가 $P$ 를 포함하려면 $P$ 의 가장 작은 값 $1$ 이 $Q$ 에 들어가야 하므로 $a\le1$ >> $a$ 의 최댓값은 $1$, 정답은 ③ 입니다.
+c2 ## 4 ## 3 ## 유리함수 $y=\dfrac{2x+3}{x-1}$ 의 그래프의 두 점근선의 교점을 $(p,q)$ 라 할 때, $p+q$ 의 값은? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## 분자를 분모로 나누어 $y=\dfrac{k}{x-p}+q$ 꼴로 바꿉니다. >> $2x+3=2(x-1)+5$ 이므로 $y=\dfrac{5}{x-1}+2$ >> 점근선은 $x=1$, $y=2$ 이고 교점은 $(1,2)$ >> $p+q=3$, 정답은 ③ 입니다.
+m1 ## 2 ## 2 ## $8^{\frac23}\times2^{-1}$ 의 값은? ## $1$ ;; $2$ ;; $4$ ;; $8$ ;; $16$ ## 밑을 $2$ 로 통일합니다: $8=2^3$ >> $8^{\frac23}=(2^3)^{\frac23}=2^{2}=4$ >> $4\times2^{-1}=4\times\dfrac12=2$ >> 지수법칙으로 한 번에: $2^{2-1}=2^1=2$, 정답은 ② 입니다.
+m1 ## 2 ## 2 ## $\log_2 12-\log_2 3$ 의 값은? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $6$ ## 로그의 성질: $\log_a M-\log_a N=\log_a\dfrac{M}{N}$ >> $\log_2\dfrac{12}{3}=\log_2 4$ >> $4=2^2$ 이므로 $\log_2 4=2$ >> 정답은 ② 입니다.
+m1 ## 2 ## 3 ## $\sin\dfrac{\pi}{6}+\cos\dfrac{\pi}{3}$ 의 값은? ## $0$ ;; $\dfrac12$ ;; $1$ ;; $\dfrac{\sqrt3}{2}$ ;; $\sqrt3$ ## $\dfrac{\pi}{6}=30^\circ$, $\dfrac{\pi}{3}=60^\circ$ 입니다. >> $\sin30^\circ=\dfrac12$, $\cos60^\circ=\dfrac12$ >> 합은 $\dfrac12+\dfrac12=1$ >> 참고: $\sin\theta=\cos\left(\dfrac{\pi}{2}-\theta\right)$ 이므로 두 값이 같은 것은 당연합니다. 정답은 ③ 입니다.
+m1 ## 2 ## 3 ## 첫째항이 $3$, 공차가 $4$ 인 등차수열 $\{a_n\}$ 에 대하여 $a_5$ 의 값은? ## $15$ ;; $17$ ;; $19$ ;; $21$ ;; $23$ ## 등차수열의 일반항: $a_n=a_1+(n-1)d$ >> $a_5=3+(5-1)\times4$ >> $=3+16=19$, 정답은 ③ 입니다.
+m1 ## 3 ## 3 ## 등비수열 $\{a_n\}$ 에 대하여 $a_2=6$, $a_5=48$ 일 때, $a_1+a_3$ 의 값은? (단, 공비는 실수) ## $9$ ;; $12$ ;; $15$ ;; $18$ ;; $21$ ## 공비를 $r$ 이라 하면 $a_5=a_2\cdot r^3$ >> $48=6r^3$ 에서 $r^3=8$, 실수 $r=2$ >> $a_1=\dfrac{a_2}{r}=3$, $a_3=a_2\cdot r=12$ >> $a_1+a_3=15$, 정답은 ③ 입니다.
+m1 ## 3 ## 2 ## 방정식 $\log_3(x-1)+\log_3(x+1)=1$ 의 해는? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## 진수 조건부터: $x-1>0$, $x+1>0$ 이므로 $x>1$ >> 로그의 합은 곱의 로그: $\log_3(x-1)(x+1)=1$, 즉 $x^2-1=3$ >> $x^2=4$, $x=\pm2$ >> 진수 조건 $x>1$ 을 만족하는 해는 $x=2$, 정답은 ② 입니다.
+m1 ## 3 ## 3 ## $\displaystyle\sum_{k=1}^{10}(2k+1)$ 의 값은? ## $100$ ;; $110$ ;; $120$ ;; $130$ ;; $140$ ## 시그마의 성질로 나눕니다: $\sum(2k+1)=2\sum k+\sum1$ >> $\displaystyle\sum_{k=1}^{10}k=\dfrac{10\cdot11}{2}=55$, $\displaystyle\sum_{k=1}^{10}1=10$ >> $2\times55+10=120$ >> 정답은 ③ 입니다. (상수 $1$ 을 $10$ 번 더해야 한다는 점을 빠뜨리기 쉬워요!)
+m1 ## 3 ## 3 ## 함수 $y=3\sin2x+1$ 의 최댓값을 $M$, 주기를 $p$ 라 할 때, $\dfrac{Mp}{\pi}$ 의 값은? ## $2$ ;; $3$ ;; $4$ ;; $5$ ;; $6$ ## $-1\le\sin2x\le1$ 이므로 $3\sin2x+1$ 의 최댓값은 $3+1=4$, $M=4$ >> $y=\sin bx$ 의 주기는 $\dfrac{2\pi}{|b|}$ 이므로 $p=\dfrac{2\pi}{2}=\pi$ >> $\dfrac{Mp}{\pi}=\dfrac{4\pi}{\pi}=4$, 정답은 ③ 입니다.
+m1 ## 4 ## 3 ## 삼각형 $ABC$ 에서 $\overline{AB}=5$, $\overline{AC}=8$, $\angle A=60^\circ$ 일 때, 선분 $BC$ 의 길이는? ## $5$ ;; $6$ ;; $7$ ;; $8$ ;; $9$ ## 두 변과 끼인각을 알 때는 코사인법칙을 씁니다: $a^2=b^2+c^2-2bc\cos A$ >> $\overline{BC}^2=8^2+5^2-2\cdot8\cdot5\cdot\cos60^\circ$ >> $=64+25-80\cdot\dfrac12=89-40=49$ >> $\overline{BC}=7$, 정답은 ③ 입니다.
+m1 ## 4 ## 3 ## 두 양수 $a,\ b$ 가 $2^a=3^b=36$ 을 만족시킬 때, $\dfrac1a+\dfrac1b$ 의 값은? ## $\dfrac14$ ;; $\dfrac13$ ;; $\dfrac12$ ;; $\dfrac23$ ;; $1$ ## 지수를 로그로 바꿉니다: $a=\log_2 36$, $b=\log_3 36$ >> 역수는 밑과 진수를 바꾼 로그: $\dfrac1a=\log_{36}2$, $\dfrac1b=\log_{36}3$ >> $\dfrac1a+\dfrac1b=\log_{36}2+\log_{36}3=\log_{36}6$ >> $36=6^2$ 이므로 $\log_{36}6=\dfrac12$, 정답은 ③ 입니다.
+m1 ## 4 ## 3 ## 수열 $\{a_n\}$ 이 $a_1=1$, $a_{n+1}=a_n+2n$ $(n\ge1)$ 을 만족시킬 때, $a_{10}$ 의 값은? ## $81$ ;; $89$ ;; $91$ ;; $99$ ;; $101$ ## 계차수열 꼴: $a_{n+1}-a_n=2n$ 이므로 $a_n=a_1+\displaystyle\sum_{k=1}^{n-1}2k$ ($n\ge2$) >> $\displaystyle\sum_{k=1}^{n-1}2k=2\cdot\dfrac{(n-1)n}{2}=n(n-1)$ >> $a_n=1+n(n-1)$ 이므로 $a_{10}=1+10\cdot9=91$ >> (확인) $a_2=3$, $a_3=7$ … 직접 나열한 값과도 일치합니다. 정답은 ③ 입니다.
+m1 ## 4 ## 3 ## $0\le x<2\pi$ 에서 방정식 $2\sin^2x-\sin x-1=0$ 의 모든 해의 합이 $k\pi$ 일 때, $k$ 의 값은? ## $\dfrac52$ ;; $3$ ;; $\dfrac72$ ;; $4$ ;; $\dfrac92$ ## $\sin x=t$ 로 치환하면 $2t^2-t-1=(2t+1)(t-1)=0$ >> $t=1$ 일 때 $\sin x=1$: $x=\dfrac{\pi}{2}$ >> $t=-\dfrac12$ 일 때 $\sin x=-\dfrac12$: $x=\dfrac{7\pi}{6},\ \dfrac{11\pi}{6}$ (제3, 4사분면) >> 합은 $\dfrac{3\pi}{6}+\dfrac{7\pi}{6}+\dfrac{11\pi}{6}=\dfrac{21\pi}{6}=\dfrac{7\pi}{2}$, $k=\dfrac72$. 정답은 ③ 입니다.
+m2 ## 2 ## 3 ## $\displaystyle\lim_{x\to2}\dfrac{x^2-4}{x-2}$ 의 값은? ## $2$ ;; $3$ ;; $4$ ;; $5$ ;; $6$ ## 그대로 대입하면 $\dfrac00$ 꼴이므로 인수분해로 약분합니다. >> $\dfrac{x^2-4}{x-2}=\dfrac{(x-2)(x+2)}{x-2}=x+2$ ($x\ne2$) >> $\displaystyle\lim_{x\to2}(x+2)=4$, 정답은 ③ 입니다.
+m2 ## 2 ## 3 ## 함수 $f(x)=x^3-2x$ 에 대하여 $f'(1)$ 의 값은? ## $-1$ ;; $0$ ;; $1$ ;; $2$ ;; $3$ ## 미분 공식 $(x^n)'=nx^{n-1}$ 을 이용합니다. >> $f'(x)=3x^2-2$ >> $f'(1)=3-2=1$, 정답은 ③ 입니다.
+m2 ## 2 ## 3 ## $\displaystyle\int_0^2(3x^2+1)\,dx$ 의 값은? ## $6$ ;; $8$ ;; $10$ ;; $12$ ;; $14$ ## 부정적분: $\displaystyle\int(3x^2+1)dx=x^3+x+C$ >> 정적분: $\big[x^3+x\big]_0^2=(8+2)-(0+0)$ >> $=10$, 정답은 ③ 입니다.
+m2 ## 2 ## 3 ## $\displaystyle\lim_{x\to\infty}\dfrac{3x^2+x}{x^2-5}$ 의 값은? ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## $\dfrac{\infty}{\infty}$ 꼴은 분모의 최고차항 $x^2$ 으로 분자, 분모를 나눕니다. >> $\dfrac{3+\frac1x}{1-\frac{5}{x^2}}$ >> $x\to\infty$ 이면 $\dfrac1x\to0$, $\dfrac5{x^2}\to0$ 이므로 극한값은 $\dfrac31=3$ >> 차수가 같으면 최고차항 계수의 비! 정답은 ③ 입니다.
+m2 ## 3 ## 2 ## 곡선 $y=x^2-3x+2$ 위의 점 $(3,2)$ 에서의 접선의 $y$ 절편은? ## $-9$ ;; $-7$ ;; $-5$ ;; $-3$ ;; $-1$ ## 접선의 기울기는 미분계수: $y'=2x-3$ 이므로 $x=3$ 에서 기울기 $3$ >> 접선의 방정식: $y-2=3(x-3)$ >> $y=3x-7$ >> $y$ 절편은 $-7$, 정답은 ② 입니다.
+m2 ## 3 ## 3 ## 함수 $f(x)=x^3-3x^2-9x+5$ 의 극댓값은? ## $6$ ;; $8$ ;; $10$ ;; $12$ ;; $14$ ## $f'(x)=3x^2-6x-9=3(x+1)(x-3)$ >> $f'(x)=0$ 인 $x=-1,\ 3$. 증감표를 보면 $x=-1$ 에서 $f'$ 의 부호가 $+\to-$ 이므로 극대 >> $f(-1)=-1-3+9+5=10$ >> 극댓값 $10$ (참고: 극솟값은 $f(3)=27-27-27+5=-22$), 정답은 ③ 입니다.
+m2 ## 3 ## 3 ## 함수 $f(x)=\begin{cases}x^2+a & (x<1)\\ 2x+3 & (x\ge1)\end{cases}$ 가 실수 전체에서 연속일 때, 상수 $a$ 의 값은? ## $2$ ;; $3$ ;; $4$ ;; $5$ ;; $6$ ## 각 구간에서는 다항함수라 연속이므로 경계 $x=1$ 만 확인합니다. >> 연속 조건: $\displaystyle\lim_{x\to1-}f(x)=\lim_{x\to1+}f(x)=f(1)$ >> 좌극한 $1+a$, 우극한과 함숫값 $2+3=5$ >> $1+a=5$ 에서 $a=4$, 정답은 ③ 입니다.
+m2 ## 3 ## 3 ## 곡선 $y=x^2$ 과 직선 $y=x+2$ 로 둘러싸인 부분의 넓이는? ## $\dfrac72$ ;; $4$ ;; $\dfrac92$ ;; $5$ ;; $\dfrac{11}{2}$ ## 교점: $x^2=x+2$, $(x-2)(x+1)=0$ 에서 $x=-1,\ 2$ >> 구간 $[-1,2]$ 에서 직선이 위에 있으므로 넓이 $=\displaystyle\int_{-1}^{2}(x+2-x^2)\,dx$ >> $=\left[\dfrac{x^2}{2}+2x-\dfrac{x^3}{3}\right]_{-1}^{2}=\dfrac{10}{3}-\left(-\dfrac76\right)=\dfrac92$ >> (공식) 이차함수와 직선: $\dfrac{|a|}{6}(\beta-\alpha)^3=\dfrac16\cdot3^3=\dfrac92$, 정답은 ③ 입니다.
+m2 ## 4 ## 2 ## 삼차함수 $f(x)=x^3+ax^2+bx$ 가 $x=1$ 에서 극솟값 $-2$ 를 가질 때, $f(x)$ 의 극댓값은? (단, $a,\ b$ 는 상수) ## $1$ ;; $2$ ;; $3$ ;; $4$ ;; $5$ ## $x=1$ 에서 극값이므로 $f'(1)=3+2a+b=0$ … ① >> 극솟값이 $-2$ 이므로 $f(1)=1+a+b=-2$ … ② >> ①$-$②: $2+a=2$ 에서 $a=0$, $b=-3$. 즉 $f(x)=x^3-3x$ >> $f'(x)=3(x-1)(x+1)$ 이므로 극대는 $x=-1$: $f(-1)=-1+3=2$, 정답은 ② 입니다.
+m2 ## 4 ## 3 ## 수직선 위를 움직이는 점 $P$ 의 시각 $t$ 에서의 속도가 $v(t)=3t^2-12t+9$ 일 때, $t=0$ 에서 $t=3$ 까지 점 $P$ 가 움직인 거리는? ## $4$ ;; $6$ ;; $8$ ;; $10$ ;; $12$ ## 움직인 거리 $=\displaystyle\int|v(t)|dt$. 위치의 변화량과 구별해야 합니다. >> $v(t)=3(t-1)(t-3)$ 이므로 $0<t<1$ 에서 $v>0$, $1<t<3$ 에서 $v<0$ >> $\displaystyle\int_0^1v\,dt=\big[t^3-6t^2+9t\big]_0^1=4$, $\displaystyle\int_1^3v\,dt=0-4=-4$ >> 거리 $=4+|-4|=8$ (위치 변화량은 $0$!), 정답은 ③ 입니다.
+m2 ## 4 ## 3 ## $\displaystyle\lim_{x\to1}\dfrac{x^2+ax+b}{x-1}=5$ 일 때, 상수 $a,\ b$ 에 대하여 $a-b$ 의 값은? ## $3$ ;; $5$ ;; $7$ ;; $9$ ;; $11$ ## 분모 $\to0$ 이고 극한값이 존재하므로 분자 $\to0$: $1+a+b=0$, 즉 $b=-1-a$ >> 분자 $=x^2+ax-1-a=(x-1)(x+1+a)$ >> 약분하면 $\displaystyle\lim_{x\to1}(x+1+a)=2+a=5$ 에서 $a=3$, $b=-4$ >> $a-b=3-(-4)=7$, 정답은 ③ 입니다.
+m2 ## 4 ## 3 ## 함수 $f(x)=\displaystyle\int_0^x(t^2-4t+3)\,dt$ 의 극댓값은? ## $\dfrac23$ ;; $1$ ;; $\dfrac43$ ;; $\dfrac53$ ;; $2$ ## 미적분의 기본정리: $f'(x)=x^2-4x+3=(x-1)(x-3)$ >> $x=1$ 에서 $f'$ 의 부호가 $+\to-$ 이므로 극대 >> $f(1)=\displaystyle\int_0^1(t^2-4t+3)dt=\left[\dfrac{t^3}{3}-2t^2+3t\right]_0^1$ >> $=\dfrac13-2+3=\dfrac43$, 정답은 ③ 입니다.
+st ## 2 ## 3 ## $_5\mathrm{P}_2$ 의 값은? ## $10$ ;; $15$ ;; $20$ ;; $25$ ;; $30$ ## 순열: 서로 다른 $n$ 개에서 $r$ 개를 택해 일렬로 나열하는 경우의 수 $_n\mathrm{P}_r$ >> $_5\mathrm{P}_2=5\times4$ >> $=20$, 정답은 ③ 입니다.
+st ## 2 ## 3 ## $_6\mathrm{C}_2$ 의 값은? ## $10$ ;; $12$ ;; $15$ ;; $20$ ;; $30$ ## 조합: 순서 없이 택하므로 순열을 $r!$ 로 나눕니다. >> $_6\mathrm{C}_2=\dfrac{6\times5}{2\times1}$ >> $=15$, 정답은 ③ 입니다.
+st ## 2 ## 2 ## 한 개의 주사위를 한 번 던질 때, 나온 눈의 수가 $3$ 의 배수일 확률은? ## $\dfrac16$ ;; $\dfrac13$ ;; $\dfrac12$ ;; $\dfrac23$ ;; $\dfrac56$ ## 전체 경우: $6$ 가지 >> $3$ 의 배수인 눈: $3,\ 6$ 의 $2$ 가지 >> 확률 $=\dfrac26=\dfrac13$, 정답은 ② 입니다.
+st ## 2 ## 2 ## 확률변수 $X$ 의 확률분포가 $P(X=0)=\dfrac14,\ P(X=1)=\dfrac12,\ P(X=2)=\dfrac14$ 일 때, $E(X)$ 의 값은? ## $\dfrac12$ ;; $1$ ;; $\dfrac32$ ;; $2$ ;; $\dfrac52$ ## 기댓값(평균): $E(X)=\sum x_ip_i$ >> $0\cdot\dfrac14+1\cdot\dfrac12+2\cdot\dfrac14$ >> $=0+\dfrac12+\dfrac12=1$ >> 분포가 $X=1$ 을 중심으로 대칭이므로 평균이 $1$ 인 것을 바로 알 수도 있어요. 정답은 ② 입니다.
+st ## 3 ## 3 ## 다항식 $(x+2)^5$ 의 전개식에서 $x^3$ 의 계수는? ## $10$ ;; $20$ ;; $40$ ;; $80$ ;; $160$ ## 이항정리: 일반항은 $_5\mathrm{C}_r\,x^{r}\,2^{5-r}$ >> $x^3$ 항은 $r=3$: $_5\mathrm{C}_3\cdot2^{2}$ >> $=10\times4=40$, 정답은 ③ 입니다.
+st ## 3 ## 3 ## 방정식 $x+y+z=6$ 을 만족시키는 음이 아닌 정수 $x,\ y,\ z$ 의 순서쌍 $(x,y,z)$ 의 개수는? ## $21$ ;; $24$ ;; $28$ ;; $36$ ;; $45$ ## $x,y,z$ 세 문자 중에서 중복을 허락해 $6$ 개를 택하는 것과 같습니다 (중복조합). >> $_3\mathrm{H}_6={}_{3+6-1}\mathrm{C}_6={}_8\mathrm{C}_6$ >> $={}_8\mathrm{C}_2=\dfrac{8\cdot7}{2}=28$, 정답은 ③ 입니다.
+st ## 3 ## 3 ## 한 개의 동전을 $4$ 번 던질 때, 앞면이 정확히 $2$ 번 나올 확률은? ## $\dfrac14$ ;; $\dfrac5{16}$ ;; $\dfrac38$ ;; $\dfrac12$ ;; $\dfrac58$ ## 독립시행의 확률: $_n\mathrm{C}_r\,p^r(1-p)^{n-r}$ >> $_4\mathrm{C}_2\left(\dfrac12\right)^2\left(\dfrac12\right)^2=6\cdot\dfrac1{16}$ >> $=\dfrac{6}{16}=\dfrac38$, 정답은 ③ 입니다.
+st ## 3 ## 3 ## 두 사건 $A,\ B$ 가 서로 독립이고 $P(A)=\dfrac12$, $P(B)=\dfrac13$ 일 때, $P(A\cup B)$ 의 값은? ## $\dfrac12$ ;; $\dfrac7{12}$ ;; $\dfrac23$ ;; $\dfrac34$ ;; $\dfrac56$ ## 독립이면 $P(A\cap B)=P(A)P(B)=\dfrac16$ >> 확률의 덧셈정리: $P(A\cup B)=P(A)+P(B)-P(A\cap B)$ >> $=\dfrac12+\dfrac13-\dfrac16=\dfrac{3+2-1}{6}=\dfrac23$, 정답은 ③ 입니다.
+st ## 4 ## 2 ## 흰 공 $3$ 개, 검은 공 $2$ 개가 들어 있는 주머니에서 임의로 $2$ 개의 공을 동시에 꺼낼 때, 꺼낸 흰 공의 개수를 $X$ 라 하자. $E(X)$ 의 값은? ## $1$ ;; $\dfrac65$ ;; $\dfrac75$ ;; $\dfrac85$ ;; $\dfrac95$ ## 전체 경우: $_5\mathrm{C}_2=10$ >> $P(X=0)=\dfrac{_2\mathrm{C}_2}{10}=\dfrac1{10}$, $P(X=1)=\dfrac{_3\mathrm{C}_1\cdot{}_2\mathrm{C}_1}{10}=\dfrac6{10}$, $P(X=2)=\dfrac{_3\mathrm{C}_2}{10}=\dfrac3{10}$ >> $E(X)=0\cdot\dfrac1{10}+1\cdot\dfrac6{10}+2\cdot\dfrac3{10}=\dfrac{12}{10}=\dfrac65$ >> (빠른 방법) 공 하나하나가 흰 공일 확률 $\dfrac35$ 를 $2$ 번 더해 $\dfrac65$. 정답은 ② 입니다.
+st ## 4 ## 3 ## $6$ 명이 원탁에 둘러앉을 때, 특정한 두 사람 $A,\ B$ 가 서로 이웃하여 앉는 경우의 수는? ## $24$ ;; $36$ ;; $48$ ;; $72$ ;; $120$ ## $A,B$ 를 한 묶음으로 보면 원탁에 앉는 대상은 $5$ 개 >> $5$ 개의 원순열: $(5-1)!=24$ >> 묶음 안에서 $A,B$ 의 자리 바꿈: $2!=2$ >> $24\times2=48$, 정답은 ③ 입니다.
+st ## 4 ## 3 ## 확률변수 $X$ 가 이항분포 $B\left(100,\ \dfrac15\right)$ 를 따를 때, $E(X^2)$ 의 값은? ## $400$ ;; $404$ ;; $416$ ;; $420$ ;; $436$ ## 이항분포 $B(n,p)$: $E(X)=np$, $V(X)=np(1-p)$ >> $E(X)=100\cdot\dfrac15=20$, $V(X)=100\cdot\dfrac15\cdot\dfrac45=16$ >> 분산의 정의 $V(X)=E(X^2)-\{E(X)\}^2$ 에서 $E(X^2)=V(X)+\{E(X)\}^2$ >> $=16+400=416$, 정답은 ③ 입니다.
+st ## 4 ## 2 ## 주머니 $A$ 에는 흰 공 $2$ 개, 검은 공 $3$ 개가, 주머니 $B$ 에는 흰 공 $4$ 개, 검은 공 $1$ 개가 있다. 주사위를 던져 $2$ 이하의 눈이 나오면 $A$ 에서, 그렇지 않으면 $B$ 에서 공 한 개를 꺼낸다. 꺼낸 공이 흰 공일 때, 그 공이 주머니 $A$ 에서 나왔을 확률은? ## $\dfrac16$ ;; $\dfrac15$ ;; $\dfrac14$ ;; $\dfrac13$ ;; $\dfrac25$ ## 조건부확률 $P(A\mid W)=\dfrac{P(A\cap W)}{P(W)}$ 를 구합니다. >> $P(A\cap W)=\dfrac26\cdot\dfrac25=\dfrac2{15}$ >> $P(B\cap W)=\dfrac46\cdot\dfrac45=\dfrac8{15}$, 따라서 $P(W)=\dfrac{10}{15}$ >> $P(A\mid W)=\dfrac{2/15}{10/15}=\dfrac15$, 정답은 ② 입니다.
+`;
+const SUBJ=[
+ {id:'c1',name:'공통수학1',units:'다항식 · 방정식과 부등식 · 경우의 수 · 행렬',sym:'x²'},
+ {id:'c2',name:'공통수학2',units:'도형의 방정식 · 집합과 명제 · 함수',sym:'○'},
+ {id:'m1',name:'수학Ⅰ',units:'지수와 로그 · 삼각함수 · 수열',sym:'∑'},
+ {id:'m2',name:'수학Ⅱ',units:'함수의 극한 · 미분 · 적분',sym:'∫'},
+ {id:'st',name:'확률과 통계',units:'경우의 수 · 확률 · 통계',sym:'P'}];
+const SN=Object.fromEntries(SUBJ.map(s=>[s.id,s.name]));
+const Q=RAW.trim().split('\n').filter(l=>l.trim()).map((l,i)=>{const f=l.split(' ## ');return{id:'q'+i,s:f[0].trim(),p:+f[1],a:+f[2]-1,q:f[3],c:f[4].split(' ;; '),e:f[5].split(' >> ').map(t=>t.replace(/ 이고 정답은 [①-⑤] 입니다\./,' 입니다.').replace(/[,.]?\s*정답은 [①-⑤] 입니다\./,'.'))}});
+const perm=()=>shuffle([0,1,2,3,4]);
+const NUM=['①','②','③','④','⑤'];
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+/* ───────── 캐릭터(이 사이트 전용 그림) ───────── */
+function mouth(m,y){return m==='happy'?`<path d="M51 ${y} Q60 ${y+11} 69 ${y}Z" fill="#c2335a"/>`:m==='sad'?`<path d="M53 ${y+5} Q60 ${y-2} 67 ${y+5}" stroke="#7a3a3a" stroke-width="2.5" fill="none" stroke-linecap="round"/>`:`<path d="M54 ${y} Q60 ${y+5} 66 ${y}" stroke="#7a3a3a" stroke-width="2.5" fill="none" stroke-linecap="round"/>`}
+function eye(x,iris){return `<ellipse cx="${x}" cy="72" rx="7" ry="9" fill="#24183f"/><ellipse cx="${x}" cy="74.5" rx="5" ry="6" fill="${iris}"/><circle cx="${x-2}" cy="69" r="2.6" fill="#fff"/><circle cx="${x+2}" cy="77" r="1.2" fill="#fff"/>`}
+function girl(hair,rib,iris,shortH,m){return `<svg viewBox="0 0 120 140" class="cs" aria-hidden="true">${shortH?`<path d="M25 70 Q20 20 60 19 Q100 20 95 70 L97 96 Q88 104 82 94 L38 94 Q32 104 23 96Z" fill="${hair}"/>`:`<path d="M22 66 Q18 17 60 17 Q102 17 98 66 L106 132 Q60 142 14 132Z" fill="${hair}"/>`}<path d="M28 140 Q30 111 60 109 Q90 111 92 140Z" fill="${rib}"/><path d="M49 110 L60 124 L71 110Z" fill="#fff"/><rect x="54" y="97" width="12" height="14" fill="#f8d2bd"/><ellipse cx="60" cy="68" rx="31" ry="34" fill="#ffe6d6"/><path d="M28 63 Q28 23 60 22 Q92 23 92 63 Q85 44 71 41 Q67 52 59 43 Q51 52 45 43 Q34 47 28 63Z" fill="${hair}"/><g class="eyes">${eye(47,iris)}${eye(73,iris)}</g><ellipse cx="38" cy="85" rx="5" ry="3" fill="#ff8fab" opacity=".55"/><ellipse cx="82" cy="85" rx="5" ry="3" fill="#ff8fab" opacity=".55"/>${mouth(m,89)}<path d="M81 30 L95 21 L95 39Z M81 30 L67 21 L67 39Z" fill="${rib}"/><circle cx="81" cy="30" r="3.5" fill="#fff"/></svg>`}
+function cat(m){return `<svg viewBox="0 0 120 140" class="cs" aria-hidden="true"><path d="M28 52 L34 16 L56 40Z M92 52 L86 16 L64 40Z" fill="#ff9f43"/><path d="M34 44 L37 26 L48 39Z M86 44 L83 26 L72 39Z" fill="#ffd2a8"/><ellipse cx="60" cy="110" rx="34" ry="28" fill="#ff9f43"/><ellipse cx="60" cy="114" rx="20" ry="18" fill="#ffe0c2"/><text x="60" y="124" font-size="24" text-anchor="middle" fill="#d9651c" font-weight="900" font-family="serif">π</text><ellipse cx="60" cy="64" rx="37" ry="31" fill="#ffb15e"/><g class="eyes" style="transform-origin:60px 62px"><ellipse cx="46" cy="62" rx="5.5" ry="7.5" fill="#222"/><ellipse cx="74" cy="62" rx="5.5" ry="7.5" fill="#222"/><circle cx="44" cy="59" r="2.2" fill="#fff"/><circle cx="72" cy="59" r="2.2" fill="#fff"/></g><path d="M56 71 L64 71 L60 75Z" fill="#ff5c8a"/>${mouth(m,77)}<g stroke="#7a4a1f" stroke-width="1.6" stroke-linecap="round"><path d="M30 70 L14 66 M30 75 L14 77"/><path d="M90 70 L106 66 M90 75 L106 77"/></g></svg>`}
+function robot(m){const mo=m==='happy'?'<path d="M50 62 Q60 70 70 62" stroke="#6ff7d2" stroke-width="3" fill="none"/>':m==='sad'?'<path d="M50 66 Q60 59 70 66" stroke="#ff8f8f" stroke-width="3" fill="none"/>':'<rect x="52" y="62" width="16" height="3" rx="1.5" fill="#6ff7d2"/>';return `<svg viewBox="0 0 120 140" class="cs" aria-hidden="true"><path d="M44 22 L50 22 L55 32 L62 8 L78 8" stroke="#ffd84d" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="28" width="64" height="52" rx="16" fill="#a9bdd2"/><rect x="36" y="36" width="48" height="36" rx="9" fill="#1d2b3a"/><g class="eyes" style="transform-origin:60px 52px"><rect x="45" y="44" width="8" height="11" rx="3" fill="#6ff7d2"/><rect x="67" y="44" width="8" height="11" rx="3" fill="#6ff7d2"/></g>${mo}<rect x="22" y="46" width="8" height="18" rx="4" fill="#7d93ab"/><rect x="90" y="46" width="8" height="18" rx="4" fill="#7d93ab"/><rect x="34" y="84" width="52" height="46" rx="12" fill="#8aa1ba"/><rect x="44" y="94" width="32" height="24" rx="6" fill="#1d2b3a"/><text x="60" y="113" font-size="18" text-anchor="middle" fill="#ffd84d" font-weight="900">∑</text></svg>`}
+function piece(g,fill,m){return `<svg viewBox="0 0 120 140" class="cs" aria-hidden="true"><ellipse cx="60" cy="130" rx="36" ry="7" fill="#000" opacity=".22"/><text x="60" y="124" font-size="112" text-anchor="middle" fill="${fill}" stroke="#0d221d" stroke-width="2" font-family="'Segoe UI Symbol','DejaVu Sans','Noto Sans Symbols 2',serif">${g}</text>${m==='happy'?'<text x="96" y="30" font-size="22" fill="#ffd84d" font-weight="900">✦</text>':''}</svg>`}
+const CH={
+ sua:{name:'수아',price:0,desc:'긴 머리에 분홍 리본, 차분하게 풀이를 짚어 주는 선배',d:m=>girl('#3b2a5a','#ff5c8a','#7a5cff',0,m)},
+ nyang:{name:'파이냥',price:0,desc:'배에 π 무늬가 있는 고양이. 틀려도 괜찮다냥',d:cat},
+ ruti:{name:'루티',price:300,desc:'루트 안테나 로봇. 계산은 정확하게',d:robot},
+ haru:{name:'하루',price:500,desc:'단발머리 에너자이저. 4점 문제가 좋아!',d:m=>girl('#c2643a','#ffd84d','#1f9d6b',1,m)},
+ knight:{name:'나이트',price:400,desc:'L자로 뛰는 체스 기사. 경우의 수 담당',d:m=>piece('♞','#f3f1e7',m)},
+ queen:{name:'퀸',price:800,desc:'어느 방향이든 가는 체스 여왕. 전 과목 정복',d:m=>piece('♛','#ffd84d',m)},
+};
+const TOOLS={
+ compass:{name:'황금 컴퍼스',price:250,kind:'도구',svg:'<svg viewBox="0 0 40 40"><circle cx="20" cy="7" r="4" fill="#ffd84d"/><path d="M20 9 L9 35 M20 9 L31 35" stroke="#ffd84d" stroke-width="3" stroke-linecap="round"/><path d="M12 28 Q20 33 28 28" stroke="#ffd84d" stroke-width="2" fill="none"/></svg>'},
+ prot:{name:'무지개 각도기',price:250,kind:'도구',svg:'<svg viewBox="0 0 40 40"><path d="M4 30 A16 16 0 0 1 36 30Z" fill="#ff5c8a"/><path d="M10 30 A10 10 0 0 1 30 30Z" fill="#ffd84d"/><path d="M15 30 A5 5 0 0 1 25 30Z" fill="#6ff7d2"/></svg>'},
+ rule:{name:'마법 계산자',price:350,kind:'도구',svg:'<svg viewBox="0 0 40 40"><rect x="3" y="14" width="34" height="12" rx="2" fill="#f3f1e7"/><rect x="3" y="18" width="34" height="4" fill="#7a9b78"/><path d="M8 14v4M13 14v3M18 14v4M23 14v3M28 14v4M33 14v3" stroke="#1d3b33" stroke-width="1.4"/></svg>'},
+ f_pyth:{name:'피타고라스 정리',price:150,kind:'공식',tex:'a^2+b^2=c^2'},
+ f_quad:{name:'근의 공식',price:200,kind:'공식',tex:'x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}'},
+ f_euler:{name:'오일러 항등식',price:400,kind:'공식',tex:'e^{i\\pi}+1=0'},
+ f_ftc:{name:'미적분학의 기본정리',price:500,kind:'공식',tex:'\\frac{d}{dx}\\int_a^x f(t)\\,dt=f(x)'},
+ f_bin:{name:'이항정리',price:300,kind:'공식',tex:'(a+b)^n=\\sum_{r=0}^{n}{}_n\\mathrm{C}_r\\,a^{n-r}b^r'},
+};
+const REG=['서울','부산','대구','인천','광주','대전','울산','세종','경기','강원','충북','충남','전북','전남','경북','경남','제주','해외'];
+const GR=['중학생','고1','고2','고3','N수생','대학생·일반'];
+
+/* ───────── 상태 ───────── */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const V=$('#view');
+const blank={logged:false,nick:'',region:'서울',grade:'고2',char:'sua',tool:'',points:0,owned:['sua','nyang'],best:0,bestTime:0,bestCorrect:0,games:0,correct:0,tried:0,solved:{}};
+let me=Object.assign({},blank);
+try{const s=JSON.parse(localStorage.getItem('mathbattle')||'null');if(s)me=Object.assign({},blank,s)}catch(e){}
+let db=null,uid=null,room=null,dbRO=false,rankRows=[],rankState='loading',peers=0,chatLog=[],afterLogin='home';
+let writing=false,dirty=false;
+function pub(){return{nick:me.nick,region:me.region,grade:me.grade,char:me.char,tool:me.tool,points:me.points,best:me.best,bestTime:me.bestTime,bestCorrect:me.bestCorrect,games:me.games,correct:me.correct,tried:me.tried,owned:me.owned,solved:me.solved,updated:Date.now()}}
+async function push(){if(!db||!uid||!me.logged||dbRO)return;if(writing){dirty=true;return}writing=true;
+ try{await db.doc('players/'+uid).set(pub())}catch(e){if(e&&e.code==='invalid_argument'){dbRO=true;toast('이 계정은 보기 전용이라 랭킹에 저장되지 않아요')}else if(e&&e.code==='unavailable'){setTimeout(()=>{dirty=true},1500)}}
+ writing=false;if(dirty){dirty=false;push()}}
+function save(){try{localStorage.setItem('mathbattle',JSON.stringify(me))}catch(e){}push();chip()}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
+function math(el){if(window.renderMathInElement){try{renderMathInElement(el,{delimiters:[{left:'$',right:'$',display:false}],throwOnError:false})}catch(e){}}}
+function tex(t){try{return window.katex?katex.renderToString(t,{throwOnError:false}):esc(t)}catch(e){return esc(t)}}
+function chip(){$('#mename').textContent=me.logged?me.nick:'로그인';$('#mept').textContent=me.logged?me.points.toLocaleString()+'P':'';$('#meav').innerHTML=(CH[me.char]||CH.sua).d('idle');$('#mechip').href=me.logged?'#shop':'#login'}
+const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+
+
+/* ───────── 라우팅 ───────── */
+let timer=null,game=null,practice=null,studyF={s:'c1',p:0};
+function go(){clearInterval(timer);const h=(location.hash||'#home').slice(1);const v=['home','login','study','solve','battle','rank','shop'].includes(h)?h:'home';
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v||(v==='solve'&&a.dataset.v==='study')));
+ if(['study','solve','battle','shop'].includes(v)&&!me.logged){afterLogin=v;location.hash='#login';return}
+ if(v!=='battle'&&game&&!game.done)game=null;
+ ({home,login,study,solve,battle,rank,shop})[v]();math(V);window.scrollTo(0,0)}
+addEventListener('hashchange',go);
+
+/* ───────── 홈 ───────── */
+const FLY=['\\int_{-\\infty}^{\\infty}e^{-x^2}dx=\\sqrt{\\pi}','\\sum_{n=1}^{\\infty}\\frac{1}{n^2}=\\frac{\\pi^2}{6}','\\lim_{n\\to\\infty}\\left(1+\\frac1n\\right)^n=e','a^2+b^2=c^2','\\sin^2\\theta+\\cos^2\\theta=1','\\frac{d}{dx}e^x=e^x','\\binom{n}{r}=\\frac{n!}{r!(n-r)!}','\\log_a xy=\\log_a x+\\log_a y'];
+const FPOS=[[4,6],[58,4],[70,84],[6,88],[40,92],[82,30],[30,2],[86,58]];
+function home(){
+ const top=rankRows.slice(0,5);
+ const mine=me.logged?Object.keys(TOOLS).filter(k=>me.owned.includes(k)&&TOOLS[k].kind==='공식'):[];
+ V.innerHTML=`<section class="band chalk"><div class="wrap hero">
+  ${FLY.map((f,i)=>`<span class="fly" style="left:${FPOS[i][0]}%;top:${FPOS[i][1]}%;animation-delay:-${i*1.3}s">$${f}$</span>`).join('')}
+  <div class="copy"><div class="hand">오늘의 공식 · 오일러 항등식</div>
+   <div class="big-f">$e^{i\\pi}+1=0$</div>
+   <h1>풀고, 겨루고, 전국 1등까지</h1>
+   <p>수능 다섯 과목을 2점·3점·4점으로 나눠 풀고, 랜덤 10문제 경쟁전에서 시간과 점수로 전국 친구들과 겨뤄 보세요. 맞힐수록 포인트가 쌓여 캐릭터와 공식 카드를 살 수 있어요.</p>
+   <div class="row">${me.logged?`<a class="btn" href="#battle">경쟁전 시작</a><a class="btn ghost" href="#study">과목별 풀이</a>`:`<a class="btn" href="#login">로그인하고 시작</a><a class="btn ghost" href="#rank">랭킹 보기</a>`}</div></div>
+  <div class="stage"><div class="c">${CH.nyang.d('idle')}</div><div class="c">${(CH[me.logged?me.char:'sua']||CH.sua).d('happy')}</div><div class="c">${CH.knight.d('idle')}</div></div>
+ </div></section>
+ <section class="band"><div class="wrap">
+  <h2>과목 선택</h2><p class="mute">각 과목 12문항 · 2점 4문항, 3점 4문항, 4점 4문항 · 모든 문항에 단계별 해설</p>
+  <div class="grid">${SUBJ.map(s=>{const n=Q.filter(q=>q.s===s.id&&me.solved[q.id]).length;return `<a class="subj" href="#study" data-s="${s.id}"><div class="k">${s.name}</div><div class="mute small">${s.units}</div><div style="margin-top:10px;font-weight:700">${me.logged?`맞힌 문제 ${n}/12`:'12문항'}</div><span class="sym">${s.sym}</span></a>`}).join('')}</div>
+ </div></section>
+ <section class="band" style="padding-top:0"><div class="wrap two">
+  <div><h2>전국 랭킹 TOP 5</h2>${top.length?rankTable(top,true):`<p class="card mute">${rankMsg()}</p>`}<p><a href="#rank" style="color:inherit;font-weight:700">전체 랭킹 보기 →</a></p></div>
+  <div><h2>내 공식 컬렉션</h2>${mine.length?`<div class="grid" style="grid-template-columns:minmax(0,1fr)">${mine.map(k=>`<div class="card"><b>${TOOLS[k].name}</b><div style="font-size:19px;margin-top:6px;overflow-x:auto">${tex(TOOLS[k].tex)}</div></div>`).join('')}</div>`:`<p class="card mute">상점에서 공식 카드를 모아 보세요. 피타고라스 정리부터 미적분학의 기본정리까지.</p>`}</div>
+ </div></section>`;
+ V.querySelectorAll('.subj').forEach(a=>a.onclick=()=>{studyF.s=a.dataset.s;studyF.p=0});
+}
+
+/* ───────── 로그인 ───────── */
+function login(){
+ let pick=me.char||'sua';
+ V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">입장권</div><h1>로그인</h1><p>닉네임은 전국 랭킹과 채팅에 표시돼요. 계정은 지금 접속한 Claude 계정과 연결되어 다른 기기에서도 이어집니다.</p></div></section>
+ <section class="band"><div class="wrap"><form class="form" id="lf">
+  <label>닉네임 (2~10자)<input id="nick" maxlength="10" required value="${esc(me.nick)}" autocomplete="nickname" placeholder="예: 미적분마스터"></label>
+  <div class="row" style="gap:14px"><label style="flex:1">지역<select id="reg">${REG.map(r=>`<option${r===me.region?' selected':''}>${r}</option>`).join('')}</select></label>
+  <label style="flex:1">학년<select id="gr">${GR.map(r=>`<option${r===me.grade?' selected':''}>${r}</option>`).join('')}</select></label></div>
+  <div><b>함께할 캐릭터</b><div class="pick" id="pk" style="margin-top:8px">${['sua','nyang'].map(k=>`<button type="button" data-k="${k}" class="${k===pick?'on':''}">${CH[k].d('idle')}${CH[k].name}</button>`).join('')}</div><p class="mute small">다른 캐릭터는 상점에서 포인트로 열 수 있어요.</p></div>
+  <p class="note" id="lnote">${db?'계정 연결됨 · 랭킹에 기록이 저장됩니다.':'랭킹 서버에 연결 중이에요. 연결되지 않으면 이 기기에만 저장됩니다.'}</p>
+  <div class="row"><button class="btn pink" type="submit">입장하기</button>${me.logged?'<button class="btn ghost" type="button" id="lo">로그아웃</button>':''}</div>
+ </form></div></section>`;
+ V.querySelectorAll('#pk button').forEach(b=>b.onclick=()=>{pick=b.dataset.k;V.querySelectorAll('#pk button').forEach(x=>x.classList.toggle('on',x===b))});
+ $('#lf').onsubmit=e=>{e.preventDefault();const n=$('#nick').value.trim().replace(/\s+/g,' ');if(n.length<2){toast('닉네임은 2자 이상이에요');return}
+  Object.assign(me,{nick:n,region:$('#reg').value,grade:$('#gr').value,char:me.owned.includes(pick)?pick:'sua',logged:true});save();toast(n+'님, 환영해요!');location.hash='#'+(afterLogin==='login'?'home':afterLogin)};
+ const lo=$('#lo');if(lo)lo.onclick=()=>{me.logged=false;save();toast('로그아웃했어요');location.hash='#home'};
+}
+
+/* ───────── 과목별 풀이 ───────── */
+function study(){
+ const list=Q.filter(q=>q.s===studyF.s&&(!studyF.p||q.p===studyF.p));
+ V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">수능 수학 연습</div><h1>${SN[studyF.s]}</h1><p>${SUBJ.find(s=>s.id===studyF.s).units}</p>
+  <div class="row" id="sj">${SUBJ.map(s=>`<button class="chip${s.id===studyF.s?' on':''}" data-s="${s.id}" style="${s.id===studyF.s?'background:var(--yel);color:#201a05;border-color:var(--yel)':'background:transparent;color:var(--chalk);border-color:#ffffff40'}">${s.name}</button>`).join('')}</div></div></section>
+ <section class="band"><div class="wrap">
+  <div class="row" id="pf" style="margin-bottom:16px">${[0,2,3,4].map(p=>`<button class="chip${p===studyF.p?' on':''}" data-p="${p}">${p?p+'점 문제':'전체'}</button>`).join('')}<span class="mute small" style="margin-left:auto">맞히면 배점×10 포인트</span></div>
+  <div class="qlist">${list.map((q,i)=>`<button class="qi" data-i="${i}"><div class="row" style="gap:8px"><span class="tag p${q.p}">${q.p}점</span><b>${i+1}번</b>${me.solved[q.id]?'<span class="done">✓ 맞힘</span>':''}</div><div class="t">${esc(q.q)}</div></button>`).join('')}</div>
+  <div class="row" style="margin-top:18px"><button class="btn" id="startAll">처음부터 차례로 풀기</button></div>
+ </div></section>`;
+ V.querySelectorAll('#sj button').forEach(b=>b.onclick=()=>{studyF.s=b.dataset.s;study();math(V)});
+ V.querySelectorAll('#pf button').forEach(b=>b.onclick=()=>{studyF.p=+b.dataset.p;study();math(V)});
+ const start=i=>{practice={list,i,streak:0};location.hash='#solve'};
+ V.querySelectorAll('.qi').forEach(b=>b.onclick=()=>start(+b.dataset.i));
+ $('#startAll').onclick=()=>start(0);
+}
+const LINES={idle:['천천히 읽고 조건부터 표시해 봐!','어디서 막히는지 같이 보자','이 문제, 공식 하나면 풀려요'],happy:['정답! 완벽해요','역시 실력자!','좋아, 다음 문제도 가자!'],sad:['아깝다! 해설을 같이 보자','괜찮아, 틀린 문제가 진짜 공부야','여기서 실수하기 쉬워요']};
+const say=m=>LINES[m][Math.floor(Math.random()*3)];
+function coach(m){const t=TOOLS[me.tool];return `<div class="c ${m==='happy'?'happy':m==='sad'?'sad':''}" style="animation:bob 3s ease-in-out infinite">${(CH[me.char]||CH.sua).d(m)}</div>`}
+function solve(){
+ if(!practice){location.hash='#study';return}
+ const {list,i}=practice,q=list[i];const P=practice.perm=perm(),ca=P.indexOf(q.a);
+ const tool=TOOLS[me.tool]&&TOOLS[me.tool].svg?TOOLS[me.tool].svg:'';
+ V.innerHTML=`<section class="band"><div class="wrap solve">
+  <aside class="coach chalk"><div><div class="bub" id="bub">${say('idle')}</div></div><div id="cw">${coach('idle')}</div><div><b>${esc((CH[me.char]||CH.sua).name)}</b><div class="tool">${tool}</div><div class="small" style="opacity:.8">연속 정답 ${practice.streak}</div></div></aside>
+  <div class="qcard"><div class="row"><span class="tag p${q.p}">${q.p}점</span><b>${SN[q.s]} · ${i+1}/${list.length}</b><a href="#study" class="mute small" style="margin-left:auto">목록으로</a></div>
+   <div class="qtext">${esc(q.q)}</div>
+   <div class="ch" id="ch">${P.map((o,k)=>`<button class="opt" data-k="${k}"><span class="n">${k+1}</span><span>${esc(q.c[o])}</span></button>`).join('')}</div>
+   <div id="after"></div></div>
+ </div></section>`;
+ V.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+  const k=+b.dataset.k,ok=k===ca;V.querySelectorAll('.opt').forEach(x=>x.disabled=true);
+  V.querySelectorAll('.opt')[ca].classList.add('ok');if(!ok)b.classList.add('no');
+  me.tried++;let gain=0;
+  if(ok){practice.streak++;if(!me.solved[q.id]){gain=q.p*10}else gain=q.p*2;if(practice.streak%3===0)gain+=10;me.points+=gain;me.correct++;me.solved[q.id]=true}else practice.streak=0;
+  save();
+  $('#cw').innerHTML=coach(ok?'happy':'sad');$('#bub').textContent=say(ok?'happy':'sad');
+  const A=$('#after');A.innerHTML=`<div class="row" style="margin-top:16px"><span class="res ${ok?'ok':'no'}">${ok?'정답!':'오답'}</span><span class="mute">정답 ${NUM[ca]}${gain?` · +${gain}P`:''}</span></div>${solBox(q,ca)}<div class="row" style="margin-top:14px">${i>0?'<button class="btn ghost" id="pv">이전 문제</button>':''}${i<list.length-1?'<button class="btn" id="nx">다음 문제</button>':'<a class="btn" href="#study">목록으로</a>'}</div>`;
+  math(A);A.scrollIntoView({behavior:'smooth',block:'nearest'});
+  const nx=$('#nx');if(nx)nx.onclick=()=>{practice.i++;solve();math(V);window.scrollTo(0,0)};
+  const pv=$('#pv');if(pv)pv.onclick=()=>{practice.i--;solve();math(V)};
+ });
+}
+function solBox(q,ca){return `<div class="sol"><h3>해설</h3><ol>${q.e.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><p style="margin:10px 0 0;font-weight:900;color:var(--yel)">정답: ${NUM[ca]} ${esc(q.c[q.a])}</p></div>`}
+
+/* ───────── 경쟁전 ───────── */
+const LIMIT=600;
+function battle(){
+ V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">랜덤 10문제 · 제한 10분</div><h1>경쟁전</h1><p>맞힌 문제의 배점 × 100점에, 남은 시간(초)만큼 보너스를 더해요. 최고 기록이 전국 랭킹에 올라갑니다.</p></div></section>
+ <section class="band"><div class="wrap two"><div id="bt"></div>
+ <div class="chat" id="chat"><header><b>실시간 채팅</b><span class="small" id="peers"></span></header><div class="msgs" id="msgs" aria-live="polite"></div>
+  <form id="cf"><input id="ci" maxlength="200" placeholder="${room?'메시지를 입력하세요':'채팅 연결 중…'}" aria-label="채팅 메시지"><button class="btn" style="padding:10px 16px">전송</button></form></div>
+ </div></section>`;
+ renderChat();
+ $('#cf').onsubmit=e=>{e.preventDefault();sendChat($('#ci').value)};
+ if(game&&!game.done)play();else if(game&&game.done)result();else lobby();
+}
+let bSubj='all';
+function lobby(){
+ const B=$('#bt');
+ B.innerHTML=`<div class="card"><h2>대국 준비</h2><p class="mute">출제 범위를 고르세요. 2점·3점·4점이 섞여 나오고, 문제를 넘기면 다시 돌아갈 수 없어요.</p>
+  <div class="row" id="bs">${[{id:'all',name:'전 과목'},...SUBJ].map(s=>`<button class="chip${s.id===bSubj?' on':''}" data-s="${s.id}">${s.name}</button>`).join('')}</div>
+  <div class="cb" style="margin:18px 0" aria-hidden="true">${Array.from({length:10},(_,i)=>`<div>${i===0?'<span class="pc">♞</span>':i===9?'♚':''}</div>`).join('')}</div>
+  <div class="row"><button class="btn pink" id="go">대국 시작</button><span class="mute">내 최고 기록 <b>${me.best.toLocaleString()}</b>점</span></div></div>`;
+ V.querySelectorAll('#bs button').forEach(b=>b.onclick=()=>{bSubj=b.dataset.s;lobby()});
+ $('#go').onclick=()=>{const pool=bSubj==='all'?Q:Q.filter(q=>q.s===bSubj);game={qs:shuffle(pool).slice(0,10),perms:Array.from({length:10},perm),i:0,ans:[],t0:Date.now(),done:false,subj:bSubj};play()};
+}
+function play(){
+ const B=$('#bt'),q=game.qs[game.i],P=game.perms[game.i],ca=P.indexOf(q.a);
+ const el=()=>(Date.now()-game.t0)/1000;
+ const tool=TOOLS[me.tool]&&TOOLS[me.tool].svg?TOOLS[me.tool].svg:'';
+ B.innerHTML=`<div class="cb" aria-label="진행 ${game.i}/10">${game.qs.map((_,k)=>{const a=game.ans[k];return `<div class="${a?a.ok?'ok':'no':''}">${k===game.i?'<span class="pc">♞</span>':k===9&&game.i<9?'<span style="position:relative;z-index:2">♚</span>':''}</div>`}).join('')}</div>
+ <div class="hud"><div class="card"><span class="mute small">문제</span><b>${game.i+1}/10</b></div><div class="card"><span class="mute small">경과 시간</span><b id="tm">${fmt(el())}</b></div><div class="card"><span class="mute small">정답</span><b>${game.ans.filter(a=>a.ok).length}</b></div></div>
+ <div class="solve" style="grid-template-columns:minmax(0,170px) minmax(0,1fr)"><aside class="coach chalk" style="top:78px"><div class="bub" id="bub" style="font-size:14px">${game.i?say(game.ans[game.i-1].ok?'happy':'sad'):'집중! 시작한다'}</div><div id="cw">${coach(game.i?game.ans[game.i-1].ok?'happy':'sad':'idle')}</div><div class="tool">${tool}</div></aside>
+ <div class="qcard"><div class="row"><span class="tag p${q.p}">${q.p}점</span><b>${SN[q.s]}</b><button class="chip" id="quit" style="margin-left:auto">기권</button></div><div class="qtext">${esc(q.q)}</div>
+ <div class="ch">${P.map((o,k)=>`<button class="opt" data-k="${k}"><span class="n">${k+1}</span><span>${esc(q.c[o])}</span></button>`).join('')}</div></div></div>`;
+ math(B);
+ clearInterval(timer);timer=setInterval(()=>{const t=$('#tm');if(!t||!game){clearInterval(timer);return}t.textContent=fmt(el());if(el()>=LIMIT){clearInterval(timer);while(game.ans.length<10)game.ans.push({k:-1,ok:false});finish()}},500);
+ $('#quit').onclick=()=>{clearInterval(timer);game=null;toast('대국을 그만뒀어요');lobby()};
+ B.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+  const k=+b.dataset.k,ok=k===ca;B.querySelectorAll('.opt').forEach(x=>x.disabled=true);b.classList.add(ok?'ok':'no');
+  game.ans.push({k,ok});$('#cw').innerHTML=coach(ok?'happy':'sad');$('#bub').textContent=ok?'정답!':'아쉽다!';
+  setTimeout(()=>{if(!game)return;game.i++;if(game.i>=10){clearInterval(timer);finish()}else play()},650);
+ });
+}
+function finish(){
+ const sec=Math.min(LIMIT,(Date.now()-game.t0)/1000);
+ let raw=0,nc=0;game.qs.forEach((q,k)=>{if(game.ans[k]&&game.ans[k].ok){raw+=q.p;nc++}});
+ const bonus=nc?Math.round(LIMIT-sec):0,score=raw*100+bonus,gain=raw*10+(nc===10?100:0);
+ Object.assign(game,{done:true,sec,raw,nc,bonus,score,gain,newBest:score>me.best});
+ me.points+=gain;me.games++;me.tried+=10;me.correct+=nc;game.qs.forEach((q,k)=>{if(game.ans[k]&&game.ans[k].ok)me.solved[q.id]=true});
+ if(score>me.best||(score===me.best&&sec<me.bestTime)){me.best=score;me.bestTime=Math.round(sec);me.bestCorrect=nc}
+ save();
+ if(room&&me.logged){try{room.emit('chat',{sys:1,nick:me.nick,text:`${me.nick}님이 경쟁전에서 ${score.toLocaleString()}점 (${nc}/10, ${fmt(sec)})을 기록했어요!`,t:Date.now()})}catch(e){}}
+ addChat({sys:1,text:`내 기록: ${score.toLocaleString()}점 · ${nc}/10 · ${fmt(sec)}`});
+ result();
+}
+function result(){
+ const g=game,B=$('#bt');
+ B.innerHTML=`<div class="chalk" style="border-radius:20px;padding:20px"><div class="row" style="align-items:center"><div style="width:130px" class="${g.nc>=6?'happy':''}">${(CH[me.char]||CH.sua).d(g.nc>=6?'happy':'sad')}</div><div style="flex:1"><div class="hand">${g.newBest?'신기록!':'대국 종료'}</div><div style="font-family:'Black Han Sans';font-size:clamp(40px,7vw,60px);line-height:1;color:var(--yel)">${g.score.toLocaleString()}점</div>
+ <p style="margin:8px 0 0">정답 ${g.nc}/10 · 배점 합 ${g.raw}점 × 100 + 시간 보너스 ${g.bonus} · 걸린 시간 ${fmt(g.sec)}<br><b style="color:var(--yel)">+${g.gain}P 획득</b>${g.nc===10?' (전부 정답 보너스 100P 포함)':''}</p></div></div>
+ <div class="cb" style="margin-top:14px">${g.qs.map((q,k)=>`<div class="${g.ans[k]&&g.ans[k].ok?'ok':'no'}"><span style="position:relative;z-index:2;font-size:14px;font-weight:900">${k+1}</span></div>`).join('')}</div>
+ <div class="row" style="margin-top:16px"><button class="btn" id="again">다시 도전</button><a class="btn ghost" href="#rank" style="color:var(--chalk)">랭킹 보기</a></div></div>
+ <h2 style="margin-top:26px">문제별 해설</h2><div style="display:grid;gap:10px">${g.qs.map((q,k)=>{const a=g.ans[k]||{k:-1,ok:false},P=g.perms[k],ca=P.indexOf(q.a);return `<details class="ex"${a.ok?'':' open'}><summary><span class="tag p${q.p}">${q.p}점</span> ${k+1}번 · ${SN[q.s]} · <b style="color:${a.ok?'var(--ok)':'var(--bad)'}">${a.ok?'정답':'오답'}</b> <span class="mute small">(내 답 ${a.k>=0?NUM[a.k]:'없음'} / 정답 ${NUM[ca]})</span></summary><div class="qtext" style="font-size:16px">${esc(q.q)}</div><div class="small">${P.map((o,j)=>`<span style="margin-right:14px;white-space:nowrap;${j===ca?'font-weight:900;color:var(--ok)':''}">${NUM[j]} ${esc(q.c[o])}</span>`).join('')}</div>${solBox(q,ca)}</details>`}).join('')}</div>`;
+ math(B);$('#again').onclick=()=>{game=null;lobby()};
+}
+
+/* ───────── 채팅 (지금 접속한 사람끼리, 저장 안 됨) ───────── */
+function addChat(m){chatLog.push(m);if(chatLog.length>80)chatLog.shift();renderChat()}
+function renderChat(){
+ const box=$('#msgs');if(!box)return;const p=$('#peers');if(p)p.textContent=room?`접속 ${Math.max(1,peers)}명`:'연결 중';
+ box.innerHTML='';
+ if(!chatLog.length){const d=document.createElement('div');d.className='msg sys';d.textContent=room?'지금 접속한 사람들과 대화할 수 있어요. 욕설·개인정보는 금지! 대화는 저장되지 않아요.':'채팅은 공유된 페이지에서 Claude 계정으로 열었을 때 연결돼요.';box.append(d)}
+ chatLog.forEach(m=>{const d=document.createElement('div');d.className='msg'+(m.sys?' sys':m.mine?' mine':'');if(!m.sys){const w=document.createElement('div');w.className='who';w.textContent=m.nick||'익명';d.append(w)}const t=document.createElement('div');t.textContent=m.text;d.append(t);box.append(d)});
+ box.scrollTop=box.scrollHeight;
+}
+let lastSend=0;
+function sendChat(v){v=String(v||'').trim().slice(0,200);if(!v)return;if(!room){toast('채팅이 아직 연결되지 않았어요');return}if(Date.now()-lastSend<1200){toast('조금 천천히 보내 주세요');return}lastSend=Date.now();
+ const m={nick:me.nick||'익명',text:v,t:Date.now()};try{room.emit('chat',m)}catch(e){toast('전송하지 못했어요');return}addChat(Object.assign({mine:1},m));$('#ci').value=''}
+
+/* ───────── 랭킹 ───────── */
+function rankMsg(){return rankState==='off'?'전국 랭킹은 공유된 페이지에서 Claude 계정으로 접속하면 볼 수 있어요. 지금은 이 기기에만 기록됩니다.':rankState==='slow'?'랭킹 서버에 아직 연결하지 못했어요. 잠시 후 다시 확인해 주세요.':rankState==='loading'?'랭킹을 불러오는 중…':'아직 기록이 없어요. 첫 번째 1등이 되어 보세요!'}
+let rReg='전국';
+function rankTable(rows,short){const ord=['1','2','3'];return `<table class="stack"><thead><tr><th>순위</th><th>닉네임</th>${short?'':'<th class="hide-s">지역 · 학년</th>'}<th class="r">점수</th><th class="r">정답</th><th class="r">시간</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.id===uid?'mine':''}"><td><span class="medal" style="color:${['#d4a017','#8a97a8','#b0703a'][i]||'inherit'}">${i+1}</span></td><td><span class="mini">${(CH[r.char]||CH.sua).d('idle')}</span>${esc(r.nick)}</td>${short?'':`<td class="hide-s">${esc(r.region)} · ${esc(r.grade)}</td>`}<td class="r"><b>${Number(r.best||0).toLocaleString()}</b></td><td class="r">${Number(r.bestCorrect||0)}/10</td><td class="r">${fmt(Number(r.bestTime||0))}</td></tr>`).join('')}</tbody></table>`}
+function rank(){
+ const rows=rankRows.filter(r=>rReg==='전국'||r.region===rReg);
+ const myI=rankRows.findIndex(r=>r.id===uid);
+ V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">최고 기록 기준 · 동점이면 빠른 시간 순</div><h1>전국 랭킹</h1><p>${myI>=0?`내 순위 <b style="color:var(--yel);font-size:24px">${myI+1}위</b> / ${rankRows.length}명 · 최고 ${me.best.toLocaleString()}점`:me.logged?'경쟁전을 한 판 끝내면 랭킹에 올라가요.':'로그인하고 경쟁전에 도전해 보세요.'}</p></div></section>
+ <section class="band"><div class="wrap"><div class="row" style="margin-bottom:14px"><label class="row" style="gap:8px;font-weight:700">지역<select id="rr" class="chip">${['전국',...REG].map(r=>`<option${r===rReg?' selected':''}>${r}</option>`).join('')}</select></label><a class="btn" href="#battle" style="margin-left:auto">경쟁전 하러 가기</a></div>
+ ${rows.length?rankTable(rows.slice(0,100)):`<p class="card mute">${rankRows.length?'이 지역에는 아직 기록이 없어요.':rankMsg()}</p>`}</div></section>`;
+ $('#rr').onchange=e=>{rReg=e.target.value;rank()};
+}
+
+/* ───────── 상점 ───────── */
+function shop(){
+ const buy=(k,price,isChar)=>{if(me.owned.includes(k))return;if(me.points<price){toast(`포인트가 ${price-me.points}P 부족해요`);return}me.points-=price;me.owned.push(k);if(isChar)me.char=k;else if(TOOLS[k].svg)me.tool=k;save();toast('구매 완료!');shop();math(V)};
+ V.innerHTML=`<section class="band chalk"><div class="wrap"><div class="hand">문제를 맞혀 모은 포인트로</div><h1>상점</h1><p>보유 포인트 <b style="color:var(--yel);font-size:26px">${me.points.toLocaleString()}P</b> · 연습 문제 첫 정답 배점×10P, 3연속 정답 +10P, 경쟁전 배점 합×10P</p></div></section>
+ <section class="band"><div class="wrap"><h2>캐릭터</h2><div class="grid">${Object.entries(CH).map(([k,c])=>{const own=me.owned.includes(k),on=me.char===k;return `<div class="item"><div class="pic">${c.d(on?'happy':'idle')}</div><b>${c.name}</b><span class="mute small">${c.desc}</span><button class="btn${own?' ghost':''}" data-c="${k}" ${on?'disabled':''}>${on?'사용 중':own?'선택하기':c.price+'P 구매'}</button></div>`}).join('')}</div>
+ <h2 style="margin-top:30px">수학 도구 · 공식 카드</h2><p class="mute">도구는 문제 풀이 화면에서 캐릭터 옆에 놓이고, 공식 카드는 홈의 내 컬렉션에 모여요.</p>
+ <div class="grid">${Object.entries(TOOLS).map(([k,t])=>{const own=me.owned.includes(k),on=me.tool===k;return `<div class="item"><div class="pic">${t.svg||`<div style="overflow-x:auto;max-width:100%">${tex(t.tex)}</div>`}</div><b>${t.name}</b><span class="mute small">${t.kind}</span><button class="btn${own?' ghost':''}" data-t="${k}" ${own&&!t.svg?'disabled':''}>${own?t.svg?(on?'해제하기':'장착하기'):'보유 중':t.price+'P 구매'}</button></div>`}).join('')}</div></div></section>`;
+ V.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c;if(me.owned.includes(k)){me.char=k;save();shop()}else buy(k,CH[k].price,true)});
+ V.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const k=b.dataset.t;if(me.owned.includes(k)){if(TOOLS[k].svg){me.tool=me.tool===k?'':k;save();shop();math(V)}}else buy(k,TOOLS[k].price,false)});
+}
+
+/* ───────── 연결: 계정 · 저장소 · 채팅 ───────── */
+async function connect(){
+ let user=null;try{user=await claude.use('user')}catch(e){}
+ try{uid=user?await user.id():null}catch(e){uid=null}
+ try{db=await claude.use('db')}catch(e){db=null}
+ if(!db||!uid){rankState='off';if(!location.hash||location.hash==='#home'||location.hash==='#rank')go()}
+ else{
+  try{const s=await db.doc('players/'+uid).get();if(s.exists){const d=s.data()||{};me=Object.assign({},blank,me,{nick:String(d.nick||me.nick).slice(0,10),region:d.region||me.region,grade:d.grade||me.grade,char:CH[d.char]?d.char:me.char,tool:TOOLS[d.tool]?d.tool:me.tool,points:Math.max(Number(d.points)||0,0),best:Number(d.best)||0,bestTime:Number(d.bestTime)||0,bestCorrect:Number(d.bestCorrect)||0,games:Number(d.games)||0,correct:Number(d.correct)||0,tried:Number(d.tried)||0,owned:Array.isArray(d.owned)?d.owned.filter(k=>CH[k]||TOOLS[k]):me.owned,solved:d.solved&&typeof d.solved==='object'?d.solved:{},logged:true});save()}else if(me.logged)push()}catch(e){}
+  const slow=setTimeout(()=>{if(rankState==='loading'){rankState='slow';refresh()}},10000);
+  db.collection('players').orderBy('best','desc').limit(300).onSnapshot(snap=>{
+   if(!snap.metadata.fromCache)clearTimeout(slow);
+   rankRows=snap.docs.map(d=>Object.assign({id:d.id},d.data())).filter(r=>Number(r.best)>0&&r.nick).sort((a,b)=>(b.best-a.best)||(a.bestTime-b.bestTime));
+   rankState='ok';refresh();
+  },()=>{clearTimeout(slow);rankState='slow';refresh()});
+ }
+ chip();
+ try{room=await claude.use('room')}catch(e){room=null}
+ if(room){
+  try{room.on('chat',(a)=>{const m=a&&a.text!==undefined?a:(a&&a.data)||{};if(typeof m.text!=='string')return;addChat({nick:String(m.nick||'익명').slice(0,10),text:m.text.slice(0,200),sys:!!m.sys})})}catch(e){}
+  try{room.onPeers(ps=>{peers=Array.isArray(ps)?ps.length:Object.keys(ps||{}).length;const p=$('#peers');if(p)p.textContent=`접속 ${Math.max(1,peers)}명`})}catch(e){}
+  try{room.presence({nick:me.nick||'손님'})}catch(e){}
+  const ci=$('#ci');if(ci)ci.placeholder='메시지를 입력하세요';renderChat();
+ }
+}
+function refresh(){const h=(location.hash||'#home').slice(1);if(h==='rank'){rank();math(V)}else if(h==='home'||h===''){home();math(V)}}
+
+chip();go();
+addEventListener('load',()=>math(document.body));
+if(window.claude&&claude.use)connect();else{rankState='off';refresh()}
+}
+</script>
+</body>
+</html>
